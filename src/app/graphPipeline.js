@@ -29,6 +29,7 @@ import {
 import { deriveColoringModes } from './pure.js';
 import { hslString, whiten } from '../utilities/colors.js';
 import { pipe, tap } from '../composing.js';
+import { SCCNodeToggler, PreviewNodeToggler } from './nodeToggler.ts'
 import { RefactorEngine } from '../refactoring/refactorEngine.ts';
 
 const stageHomogenizeDepths = tap(({ cy }) => {
@@ -264,41 +265,16 @@ const stageBuildColoringRegistry = tap(({ cy, state }) => {
 });
 
 function setHideMethods(cy, state) {
-    
     // Remove all fields and methods of non smelly nodes to save space
-    // Modified not strictly needed, but it improves layout for now, so change this later
-    state.hiddenNodes["methods2"] = cy.nodes('.Operation').filter((n) => !nodeHasLabel(n.parent(), 'CD-smell') && !nodeHasLabel(n, 'Modified') && !nodeHasLabel(n.parent(), 'inspect')).remove();
-    cy.nodes('.Variable').filter((n) => n.parent().data("labels") !== undefined && !nodeHasLabel(n.parent(), 'CD-smell') && !nodeHasLabel(n, 'Modified') && !nodeHasLabel(n.parent(), 'inspect')).remove()
+    cy.nodes('.Operation').filter((n) => !(hasAnyLabel(n, ["Modified"]) || hasAnyLabel(n.parent(), ['CD-smell', "inspect"]))).remove();
+    cy.nodes('.Variable').filter((n) => n.parent().data("labels") !== undefined && !(hasAnyLabel(n, ["Modified"]) || hasAnyLabel(n.parent(), ['CD-smell', "inspect"]))).remove();
 
-    state.hiddenNodes['methods'] = {}
-    state.hiddenNodes['variables'] = {}
-    cy.nodes('.CD-smell').forEach((clasz) => {
-        state.hiddenNodes['methods'][clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Operation"))
-        state.hiddenNodes['variables'][clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Variable"))
-    })
-
-    
-    cy.nodes().filter((n) => nodeHasLabel(n, "Variable") && (nodeHasLabel(n, 'Modified') || nodeHasLabel(n, "New") || nodeHasLabel(n.parent(), "inspect"))).forEach((n) => {
-        const parentId = n.parent().id()
-            if (!Object.hasOwn(state.hiddenNodes['variables'], parentId)) {
-                state.hiddenNodes['variables'][parentId] = cy.collection();
-            }
-            state.hiddenNodes['variables'][parentId] = state.hiddenNodes['variables'][parentId].union(n)
-        }
-    )
-    cy.nodes().filter((n) => nodeHasLabel(n, "Operation") && (nodeHasLabel(n, 'Modified') || nodeHasLabel(n, "New") || nodeHasLabel(n.parent(), "inspect"))).forEach((n) => {
-        const parentId = n.parent().id()
-            if (!Object.hasOwn(state.hiddenNodes['methods'], parentId)) {
-                state.hiddenNodes['methods'][parentId] = cy.collection();
-            }
-            state.hiddenNodes['methods'][parentId] = state.hiddenNodes['methods'][parentId].union(n)
-        }
-    )
-    
-    // Object.keys(state.hiddenNodes['methods']).forEach((key) => state.hiddenNodes['methods'][key].remove())
-    // Object.keys(state.hiddenNodes['variables']).forEach((key) => state.hiddenNodes['variables'][key].remove())
-    Object.keys(state.hiddenNodes['methods']).forEach((key) => state.hiddenNodes['methods'][key].forEach((n) => n.style({visibility: 'hidden'})))
-    Object.keys(state.hiddenNodes['variables']).forEach((key) => state.hiddenNodes['variables'][key].forEach((n) => n.style({visibility: 'hidden'})))
+    if (state.id === "#tab-baseline") {
+        state.hiddenNodes = new SCCNodeToggler(state.cy)
+    } else if (state.id === "#tab-preview") {
+        state.hiddenNodes = new PreviewNodeToggler(state.cy)
+    }
+    state.hiddenNodes.remove()
 }
 
 const stageRemoveExtraNodes = tap(({ cy }) => removeExtraNodes(cy));

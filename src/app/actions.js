@@ -453,12 +453,7 @@ export function createActions({ state, ui }) {
 
     function toggleNodes(elementId, expand) {
         if (expand) {
-            if (elementId === "#tab-baseline") {
-                expansionLayouter.layoutExpandClasses2(state, state.stronglyConnectedComponents[state.inspect.index])
-            } else {
-                expansionLayouter.layoutExpandClasses2(state, state.inspect.expandNodes)
-            }
-            // fillRelationshipToggles(state.cy, elementId)
+            expansionLayouter.layoutExpandClasses(state, state.hiddenNodes)
         } else {
             expansionLayouter.reset(state)
         }

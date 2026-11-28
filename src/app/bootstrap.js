@@ -20,7 +20,7 @@ const pipeAsync = (...fns) => async (x) => {
 };
 
 export function bootstrapApp() {
-	const state = createAppState();
+	const state = createAppState("#tab-baseline");
 	const ui = createUiAdapter();
 	const cyAdapter = createCyAdapter();
 	const actions = createActions({ state, ui });

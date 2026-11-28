@@ -82,7 +82,7 @@ export class SCCInspectionController {
                     nodes: ctx.state.hcy.nodes().jsons(),
                     edges: news
                 };
-                const statePreview = createAppState()
+                const statePreview = createAppState("#tab-preview")
     
                 // console.log("edges length refac graph all vs scoped", prev.length, news.length, elements.nodes.length)
                 const cynew = await ctx.cyAdapter.createHeadless(elements) //.createVisual(ctx.ui.$('#cy-preview'), elements, ctx.style, numEdges > 5000);
@@ -130,7 +130,7 @@ export class SCCInspectionController {
 	};
     
     /** remove old smell labels and add the new smell labels */
-    updateSmellLabels = (cynew: cytoscape.Core, newSCCs: string[][]) => {
+    updateSmellLabels = (cynew: cytoscape.Core, newSCCs: string[][], oldSCC: string[]) => {
         // Remove old SCC labels
         cynew.$(".CD-smell").forEach((ele) => {
             if (ele.data("labels")) {
@@ -148,10 +148,10 @@ export class SCCInspectionController {
         })
 
         // Still keep reference to old SCC classes via new 'inspect' label
-        // cynew.nodes().filter((n) => scc.includes(n.id())).forEach((ele) => {
-        //     ele.data("labels").push("inspect")
-        //     ele.addClass("inspect")
-        // })
+        cynew.nodes().filter((n) => oldSCC.includes(n.id())).forEach((ele) => {
+            ele.data("labels").push("inspect")
+            ele.addClass("inspect")
+        })
     }
     
     removeModificationLabels(cy: cytoscape.Core) {
@@ -172,7 +172,7 @@ export class SCCInspectionController {
         if (ctx.state.inspect === null) {
             throw Error("Inspect was empty, please select a cycle")
         }
-        const statePreview = createAppState()
+        const statePreview = createAppState("#tab-preview")
         
         // Copy original graph including the hidden edges
         const elements = {
@@ -189,7 +189,7 @@ export class SCCInspectionController {
         const scc = ctx.state.stronglyConnectedComponents[ctx.state.inspect.index]
         
         const SCCs = GraphService.getStronglyConnectedComponents(cynew) // should detect on unbundled edges (so before running visual pipeline like currently)
-        this.updateSmellLabels(cynew, SCCs)
+        this.updateSmellLabels(cynew, SCCs, scc)
         const refactoringAnalyser = new RefactoringAnalyser(cynew, scc, SCCs)
         ctx.ui.renderRefactorDescription(refactoringAnalyser.analyseRefactoringResult(refactoring, changeSet))
 
@@ -208,7 +208,7 @@ export class SCCInspectionController {
             hiddenEdges: {},
             scopes: new Set(["Inside"]),
             nodes: inspect.nodes,
-            expandNodes: Object.keys(statePreview.hiddenNodes['variables']).concat(Object.keys(statePreview.hiddenNodes['methods']))
+            // expandNodes: Object.keys(statePreview.hiddenNodes['variables']).concat(Object.keys(statePreview.hiddenNodes['methods']))
         }
         
         const actionsPreview = createActions({state:statePreview, ui: ctx.ui})
@@ -241,7 +241,7 @@ export class SCCInspectionController {
         applyRefactoringChangeSet(ctx.state.cy, changeSet, ctx.state)
         
         this.detectCyclicDependencies(ctx)
-        this.updateSmellLabels(ctx.state.cy, ctx.state.stronglyConnectedComponents)
+        this.updateSmellLabels(ctx.state.cy, ctx.state.stronglyConnectedComponents, [])
         this.removeModificationLabels(ctx.state.hcy)
         this.removeModificationLabels(ctx.state.cy)
 

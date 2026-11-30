@@ -18,7 +18,7 @@ export abstract class NodeToggler {
     toggleNodesOff() {
         if (this.toggleStrategy === "remove") {
             const nodes = this.getAllNodes();
-            const edges = nodes.connectedEdges();
+            const edges = nodes.connectedEdges(); // returns none atm (was populated when this function was called in setHideMethods now those edges are stored in hiddenEdges)
             this.removedEdges = this.removedEdges.union(edges);
 
             Object.keys(this.methods).forEach((key) => this.methods[key].remove())
@@ -47,12 +47,16 @@ export abstract class NodeToggler {
         }
     }
 
+    public getRemovedEdges(): cytoscape.EdgeCollection {
+        return this.removedEdges.edges()
+    }
+
     public getRemovedEdgeLabels() {
         const result = this.removedEdges.reduce((acc, curr) => {if (curr.data("label")) {acc.add(curr.data("label"))}; return acc}, new Set<string>()) 
         return result
     }
 
-    private getAllNodes(): CollectionReturnValue {
+    public getAllNodes(): CollectionReturnValue {
         return Object.values(this.methods).reduce((total, curr) => total.union(curr), this.cy.collection()).union(Object.values(this.variables).reduce((total, curr) => total.union(curr), this.cy.collection()))
     }
 

@@ -19,6 +19,7 @@ import { RefactorRanker } from './RefactorRanker'
 import cytoscape from 'cytoscape';
 import { EdgeData } from '../graphPreProcessing/graphPreprocessor.js';
 import { CycleAnalyser } from './cycleAnalyser.js';
+import { RefactoringChangeSet } from '../refactoring/IRefactoringStrategy.js';
 
 interface Context {
     state: any;
@@ -55,6 +56,8 @@ export class SCCInspectionController {
         }
         
         this.listRefactorings(ctx)
+        this.unmarkRemovedPreviewEdges(ctx)
+        ctx.state.hiddenNodes.toggleNodesOff()
         ctx.actions.fillInspectionControls(ctx.state.cy, "#tab-baseline")
         ctx.actions.setEdgeVisibilityPreset("#tab-baseline", ctx.state.cy, "class")
         const cycleAnalyser = new CycleAnalyser()
@@ -167,6 +170,60 @@ export class SCCInspectionController {
             })
         })
     }
+
+    private markRemovedPreviewEdges = (ctx: Context, changeSet: RefactoringChangeSet ) => {
+        // Not complete, due to toggledNodes and bundled egdes 
+        // methods/fields might not be toggled on, and therefore those edges cannot be retrieved from cy. We have to toggle them on with their edges and then find them, so that is a TODO still. SImilar thing holds for bundled edges
+        const cy: cytoscape.Core = ctx.state.cy
+        const markEdge = (edgeId: string | undefined, edgeInteraction: string) => {
+            const edgeEle = ctx.state.cy.getElementById(edgeId)
+            if (!edgeEle.empty()) {
+                edgeEle.data("kind", "removed")
+                return
+            }
+    
+            if (ctx.state.hiddenEdges[edgeInteraction]) {
+                const hiddenEdgeEle = ctx.state.hiddenEdges[edgeInteraction].getElementById(edgeId)
+                if (!hiddenEdgeEle.empty()) {
+                    hiddenEdgeEle.data("kind", "removed")
+                    return
+                }
+            }
+            const removedNodeToggleEdge = ctx.state.hiddenNodes.getRemovedEdges().getElementById(edgeId)
+            if (!removedNodeToggleEdge.empty()) {
+                removedNodeToggleEdge.data("kind", "removed")
+                return
+            }
+        }
+        changeSet.removeEdges.forEach((edge) => {
+            markEdge(edge.id, edge.interaction)
+        })
+        changeSet.removeNodeIds.forEach((id) => {
+            const node = cy.getElementById(id)
+            node.connectedEdges().forEach((edge) => markEdge(edge.id(), edge.data("interaction")))
+            
+            // if (!node.empty()) {node.data("labels").push("Removed")}
+            // ctx.state.hiddenNodes.getAllNodes().filter((n: any) => n.id() === id).forEach((n: any) => n.data("labels").push("Removed"))
+            for (const label of Object.keys(ctx.state.hiddenEdges)) {
+                ctx.state.hiddenEdges[label].filter((edge: any) => edge.target().id() === id || edge.source().id() === id).forEach((edge: any) => markEdge(edge.id(), edge.data("interaction")))
+            }
+        })
+    }
+    private unmarkRemovedPreviewEdges = (ctx: Context) => {
+        // TODO: not complete hidden methods/fields might have marked edge
+        ctx.state.cy.edges().forEach((edge: any) =>  edge.data("kind", null))
+        for (const label of Object.keys(ctx.state.hiddenEdges)) {
+             ctx.state.hiddenEdges[label].forEach((edge: any) =>  edge.data("kind", null))
+        }
+
+        // ctx.state.cy.nodes().forEach((n: any) => {
+        //     const newLabels = n.data("labels").filter((l: string) => l !== "Removed")
+        //     n.data("labels", newLabels)
+        //     n.removeClass("Removed")
+        // })
+        // ctx.state.hiddenNodes.getAllNodes().forEach((n: any) => n.data("labels", n.data("labels").filter((l: any) => l !== "Removed")))
+        // ctx.actions.updateColors(ctx.state.cy)
+    }
     
     previewRefactoring = async (ctx: Context, refactoring: RefactorSuggestion) => {
         if (ctx.state.inspect === null) {
@@ -185,7 +242,7 @@ export class SCCInspectionController {
         statePreview.cy = cynew;
         statePreview.hcy = null; //await ctx.cyAdapter.createHeadless(elements); // hcy is only used to derive edgelabals in preview which is not enough reason to create a new graph due to the performance/space overhead
         applyRefactoringChangeSet(statePreview.cy, changeSet, ctx.state)
-
+        this.markRemovedPreviewEdges(ctx, changeSet);
         const scc = ctx.state.stronglyConnectedComponents[ctx.state.inspect.index]
         
         const SCCs = GraphService.getStronglyConnectedComponents(cynew) // should detect on unbundled edges (so before running visual pipeline like currently)

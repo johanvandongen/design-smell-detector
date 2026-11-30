@@ -314,6 +314,12 @@ edge[label = "returns"] {
   taxi-turn: -32px;
 }
 
+edge[kind = "removed"] {
+  line-color: red;
+  line-gradient-stop-colors: red red;
+  target-arrow-color: red;
+}
+
 .pkghidden .filehidden {
   background-opacity: 0;
   border-opacity: 0;

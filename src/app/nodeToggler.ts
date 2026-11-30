@@ -48,9 +48,7 @@ export abstract class NodeToggler {
     }
 
     public getRemovedEdgeLabels() {
-        console.log("refasdf", this.removedEdges)
-        const result = this.removedEdges.reduce((acc, curr) => {if (curr.data("label")) {acc.add(curr.data("label"))}; return acc}, new Set<string>())
-        console.log(result)    
+        const result = this.removedEdges.reduce((acc, curr) => {if (curr.data("label")) {acc.add(curr.data("label"))}; return acc}, new Set<string>()) 
         return result
     }
 

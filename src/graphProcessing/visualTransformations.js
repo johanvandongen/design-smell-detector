@@ -24,14 +24,9 @@ export const cacheNodeStyles = function (pCy) {
         if (nodeHasLabel(n, "CD-smell")) {
             borderColor = "red";
         }
-        if (nodeHasLabel(n, "New")) {
-            backgroundColor = "#e8f5e9";
-        }
-        if (nodeHasLabel(n, "Modified")) {
-            backgroundColor = "#fff3e0"
-        }
-        if (nodeHasLabel(n, "Removed")) {
-            backgroundColor = "#ffebee"
+        const previewStyle = getPreviewStyle(n);
+        if (previewStyle) {
+            backgroundColor = previewStyle
         }
 		addScratch(n, 'style_default', {
 			'color': style['color'],
@@ -40,6 +35,25 @@ export const cacheNodeStyles = function (pCy) {
 			'background-fill': style['background-fill']
 		});
 	});
+}
+
+const getPreviewStyle = (n) => {
+    const colors = {
+        'New': ["#e8f5e9", "#81c784", "#66bb6a"],
+        'Modified': ["#fff3e0",	"#ffb74d", "#ffa726"],
+        'Removed': ["##ffebee",	"#e57373", "#ef5350"],
+    }
+    const colorIndex = nodeHasLabel(n, "Expanded") ? 0 : 1
+    if (nodeHasLabel(n, "New")) {
+        return colors['New'][colorIndex]
+    }
+    if (nodeHasLabel(n, "Modified")) {
+        return colors['Modified'][colorIndex]
+    }
+    if (nodeHasLabel(n, "Removed")) {
+        return colors['Removed'][colorIndex]
+    }
+    return null;
 }
 
 const decreaseLiftScratch = (pCy, label) => {

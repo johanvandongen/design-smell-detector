@@ -485,6 +485,9 @@ ul.tabs {
     display: flex;
     flex-direction: column;
 }
+.scopes-text {
+    margin-top: 8px;
+}
 
 /** START refactoring list */
 .refactoring-header {

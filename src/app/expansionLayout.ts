@@ -21,7 +21,7 @@ export class ExpansionLayout {
         return classBaseline
     };
 
-    reset = (state: any) => {
+    reset = (state: any, hiddenNodes: NodeToggler) => {
         state.cy.$(".Type").forEach((node: any) => {
             const nodePosition = this.classBaseline[node.id()]
             if (nodePosition) {
@@ -31,7 +31,7 @@ export class ExpansionLayout {
                 });
             }
         });
-        if (this.nodeToggler) {this.nodeToggler.toggleNodesOff()}
+        hiddenNodes.toggleNodesOff()
         if (this.viewport) {
             state.cy.animate(this.viewport);
         }

@@ -2,13 +2,14 @@ import { clearInfo, displayInfo } from '../uiControls/infoPanel.js';
 import { displayLegend } from '../uiControls/nodesPanel.js';
 import { fillFeatureDropdown } from '../uiControls/edgesPanel.js';
 import { highlight, relayout } from '../uiControls/graphPanel.js';
-import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood } from '../graphProcessing/visualTransformations.js';
+import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood, cacheNodeStyles } from '../graphProcessing/visualTransformations.js';
 import { ft_colors } from '../utilities/colors.js';
 import { arrayIntersection, getScratch, isPureContainer, nodeHasLabel } from '../utilities/utils.js';
 import { deriveColorLegendModel, deriveRelationshipLabels } from './pure.js';
 import { clone, identity, lens, not, over, pipe, tap } from '../composing.js';
 import { ExpansionLayout } from './expansionLayout.js';
 import { edgeCategories } from '../graphPreProcessing/graphPreprocessor.js';
+import { createCyAdapter } from './cyAdapter.js';
 
 const hiddenEdgesLens = lens(
 	(state) => state.hiddenEdges,
@@ -95,6 +96,7 @@ export function createActions({ state, ui }) {
             if (next[relation]) {
                 if (state.inspect) {
                     // Only restore edges that fit the current scopes
+                    // TODO bundles edges may result in inconsitencies. To fix: unbundle edges, restore edges in scope, then bundle again
                     next[relation].remove();
                     const scopes = state.inspect.scopes;
                     const sccNodeIds = getChildrenInspectNodes(state.inspect.nodes);
@@ -398,6 +400,7 @@ export function createActions({ state, ui }) {
 		fillFeatureDropdown(statecy, showTrace);
 		bindGraphPanelControls(statecy);
 		bindCyInteractions(statecy);
+        toggleNodes(elementId, false)
 		// state.zoom.value = statecy.zoom();
 		if (statecy.edges().length < 5000) {
 			relayout(statecy, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value);
@@ -464,8 +467,10 @@ export function createActions({ state, ui }) {
             setEdgeVisibilityPreset(elementId, state.cy, 'class')
             // fillRelationshipToggles(state.cy, elementId)
         } else {
-            expansionLayouter.reset(state)
+            expansionLayouter.reset(state, state.hiddenNodes)
         }
+        cacheNodeStyles(state.cy)
+        applyInitialColor(state.cy)
     }
 
     function fillInspectionControls(statecy, elementId) {

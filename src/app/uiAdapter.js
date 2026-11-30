@@ -143,47 +143,48 @@ export function createUiAdapter() {
                     ]);
             },
             listScopes(elementId, scopes, defaultSelected, exit, selectScope, toggleNodes) {
+                let toggledNodesShown = false;
+                
+                const toggleNodesText = h('span', {}, "Show method and fields")
                 r(`${elementId} .menu-scope`, [
-                    h('h2', {}, ['Scopes']),
-                    h('p', {}, 'Cyclic dependency edge scope'),
+                    h('h2', {}, ['Cycle Inspection Controls']),
                     h('label', {}, [
-                    h('input', {
-                        type: 'checkbox',
-                        id: `toggle-methods`,
-                        name: 'scope',
-                        value: true,
-                        class: 'scope-input',
-                    }, [], {
-                        change: (event) => {
-                            toggleNodes(event.target.checked)
-                        },
-                    }, (e) => {
-                        e.checked = false;
-                    }),
-                    "Toggle show/hide method and fields"
-                ]),
+                        h('input', {
+                            type: 'checkbox',
+                            name: 'scope',
+                            value: true,
+                        }, [], {
+                            change: (event) => {
+                                toggledNodesShown = !toggledNodesShown;
+                                toggleNodesText.innerHTML = toggledNodesShown ? "Hide method and fields" : "Show method and fields"
+                                toggleNodes(event.target.checked)
+                            },
+                        }, (e) => {
+                            e.checked = false;
+                        }),
+                        toggleNodesText
+                    ]),
+                    h('p', {class: `scopes-text`}, 'Edge visibility scopes. Toggle edges that are inside/boundary/outside cycle.'),
                     h('div', {class: 'edge-scopes'}, scopes.map((scope) => 
                         h('label', {}, [
-							h('input', {
-								type: 'checkbox',
-								id: `scope-${scope}`,
-								name: 'scope',
-								value: scope,
-								class: 'scope-input',
-							}, [], {
-								change: (event) => selectScope(event.target),
-							}, (e) => {
-								e.checked = defaultSelected.has(scope);
-							}),
-							scope,
-						]),
+                            h('input', {
+                                type: 'checkbox',
+                                name: 'scope',
+                                value: scope,
+                            }, [], {
+                                change: (event) => selectScope(event.target),
+                            }, (e) => {
+                                e.checked = defaultSelected.has(scope);
+                            }),
+                            scope,
+                        ]),
                     )),
-                    h('button', {}, 'Exit CD inspection mode', {
-                        click: (event) => {
-                            document.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
-                            exit()
-                        }
-                    }),
+                    // h('button', {}, 'Exit CD inspection mode', {
+                    //     click: (event) => {
+                    //         document.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
+                    //         exit()
+                    //     }
+                    // }),
                 ])
             },
             removeScopes(elementId) {
@@ -267,7 +268,6 @@ export function createUiAdapter() {
                     downSvg, 
                     {
                         click: () => {
-                            console.log(isOpen)
                             isOpen = !isOpen;
 
                             content.classList.toggle('open', isOpen);

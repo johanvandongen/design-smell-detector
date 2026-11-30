@@ -209,12 +209,30 @@ export const applyRefactoringChangeSet = (graphToUpdate, changeSet, stateOrigina
                 console.log("Could not add edge with node ", node)
                 return;
             }
+
             const nodeData = nodeFromHcy.data();
             const newNode = cynew.add({
                 group: 'nodes',
                 data: {...nodeData, labels: [...nodeData.labels, "Modified"]}
             });
             newNode.addClass(nodeData.labels)
+        }
+
+        const setParentModified = (node) => {
+            if (nodeHasLabel(node, "Type")) {
+                node.data("labels").push("Modified")
+                node.addClass("Modified")
+                return;
+            }
+
+            if (node.data("properties.kind") === undefined || !["method", "field", "constructor"].includes(node.data("properties.kind"))) {
+                return;
+            }
+            const parent = node.parent()
+            if (parent.data("labels")) {
+                parent.data("labels").push("Modified")
+                parent.addClass("Modified")
+            }
         }
         
         changeSet.addedEdges.forEach((n) => {
@@ -228,6 +246,8 @@ export const applyRefactoringChangeSet = (graphToUpdate, changeSet, stateOrigina
                 return;
             }
 
+            setParentModified(cynew.getElementById(n.source))
+            setParentModified(cynew.getElementById(n.target))
             cynew.add({
                 group: 'edges',
                 data: n,

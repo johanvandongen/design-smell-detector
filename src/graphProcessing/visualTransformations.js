@@ -248,31 +248,4 @@ export const applyRefactoringChangeSet = (graphToUpdate, changeSet, stateOrigina
                 })
             }
         })
-        
-        cynew.$('.New').forEach((ele) => {
-            ele.addClass("Expanded")
-        })
-        cynew.$('.Modified').forEach((ele) => {
-            ele.addClass("Expanded")
-        })
-        
-        // cynew.nodes().filter((n) => nodeHasLabel(n, "Operation")).remove()
-        // cynew.nodes().filter((n) => nodeHasLabel(n, "Variable")).remove()
-
-        // state.hiddenNodes = cynew.nodes().filter((n) => nodeHasLabel(n, "Variable"))
-
-        // state.hiddenNodes['variables'][clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Variable"))
-        // cynew.nodes().filter((n) => nodeHasLabel(n, "Operation")).forEach((n) =>
-        // {
-        //     if (n.id() == "nl.tudelft.jpacman.npc.ghost.Inky.followPath(java.util.List,nl.tudelft.jpacman.board.Square)") {
-        //         n.connectedEdges().remove()
-        //         n.remove()
-        //         console.warn(`Could not remove node`, n.data())
-        //         return;
-        //     }
-        //     state.hiddenNodes.append(n)
-        //     n.remove()
-        // })
-        // state.hiddenNodes.remove()
     }
-

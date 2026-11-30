@@ -183,7 +183,7 @@ export class SCCInspectionController {
         const cynew = await ctx.cyAdapter.createVisual(ctx.ui.$('#cy-preview'), elements, ctx.style, numEdges > 5000);
         const changeSet = this.getChangeSetForRefactoring(ctx.state.hcy, refactoring)
         statePreview.cy = cynew;
-        statePreview.hcy = cynew;//ctx.state.hcy // TODO make hcy a clone of cynew o correct edgelabels can be derived in preview mode
+        statePreview.hcy = null; //await ctx.cyAdapter.createHeadless(elements); // hcy is only used to derive edgelabals in preview which is not enough reason to create a new graph due to the performance/space overhead
         applyRefactoringChangeSet(statePreview.cy, changeSet, ctx.state)
 
         const scc = ctx.state.stronglyConnectedComponents[ctx.state.inspect.index]

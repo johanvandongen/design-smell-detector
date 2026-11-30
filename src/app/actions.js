@@ -76,46 +76,52 @@ export function createActions({ state, ui }) {
     
     /** visibiliy: true if you want visible, false otherwise */
     function setEdgeVisibility(relation, visibility, pCy=state.cy) {
-        // TODO investigate why remove and restore is ussed instead of using display hidden
-        // Right now hiddenEdges, is not hidden, but just a lookup table for all edges. Maybe
-        // restore/remove was used to free up space?
-        if (state.inspect || true) {
-            const updateHiddenEdges = (hiddenEdges) => {
-                const next = clone(hiddenEdges || {});
-                if (!visibility) {
-                    next[relation] = pCy.edges(`[label = "${relation}"]`).union(next[relation]); // Ugly way (quick fix) to have next[checkbox.value] be always have all the original edges, better to set it once and then never change it
-                    next[relation].remove();
-                    return next;
-                }
-                if (next[relation]) {
-                    if (state.inspect) {
-                        // Only restore edges that fit the current scope.s
-                        next[relation].remove();
-                        const scopes = state.inspect.scopes;
-                        const sccNodeIds = state.inspect.nodes;
-                        const outsideEdges = (edge) => !sccNodeIds.includes(edge.source().id()) && !sccNodeIds.includes(edge.target().id());
-                        const insideEdges = (edge) => sccNodeIds.includes(edge.source().id()) && sccNodeIds.includes(edge.target().id());
-                        const boundaryEdges = (edge) => sccNodeIds.includes(edge.source().id()) != sccNodeIds.includes(edge.target().id());
-                        const edgeScope = (edge) => (scopes.has("Outside") && outsideEdges(edge)) || (scopes.has("Inside") && insideEdges(edge)) || (scopes.has("Boundary") && boundaryEdges(edge))
-                        const edgesToRestore = next[relation].edges().filter((edge) => edge.source().id() !== undefined && edge.target().id !== undefined  && edge.data("label") === relation && edgeScope(edge))
-                        // const edgesToRestoreIds = state.hcy.edges().filter((edge) => edge.source().id() !== undefined && edge.target().id !== undefined  && edge.data("label") === relation && edgeScope(edge)).map((e) => e.id())
-                        edgesToRestore.restore();
-                    } else {
-                        next[relation].restore();
-                        next[relation] = null;
-                    }
-                }
-                return next;
-            };
-            mutateState((s) => over(hiddenEdgesLens, updateHiddenEdges, s));
-            return;
+        const getChildrenInspectNodes = (nodeIds) => {
+            const result = new Set(nodeIds)
+            nodeIds.forEach((id) => {
+                const node = pCy.getElementById(id)
+                node.children().forEach((child) => result.add(child.id()))
+            })
+            return Array.from(result);
         }
+
+        const updateHiddenEdges = (hiddenEdges) => {
+            const next = clone(hiddenEdges || {});
+            if (!visibility) {
+                next[relation] = pCy.edges(`[label = "${relation}"]`).union(next[relation]); // Ugly way (quick fix) to have next[checkbox.value] be always have all the original edges, better to set it once and then never change it
+                next[relation].remove();
+                return next;
+            }
+            if (next[relation]) {
+                if (state.inspect) {
+                    // Only restore edges that fit the current scopes
+                    next[relation].remove();
+                    const scopes = state.inspect.scopes;
+                    const sccNodeIds = getChildrenInspectNodes(state.inspect.nodes);
+                    const outsideEdges = (edge) => !sccNodeIds.includes(edge.source().id()) && !sccNodeIds.includes(edge.target().id());
+                    const insideEdges = (edge) => sccNodeIds.includes(edge.source().id()) && sccNodeIds.includes(edge.target().id());
+                    const boundaryEdges = (edge) => sccNodeIds.includes(edge.source().id()) != sccNodeIds.includes(edge.target().id());
+                    const edgeScope = (edge) => (scopes.has("Outside") && outsideEdges(edge)) || (scopes.has("Inside") && insideEdges(edge)) || (scopes.has("Boundary") && boundaryEdges(edge))
+                    const edgesToRestore = next[relation].edges().filter((edge) => edge.source().id() !== undefined && edge.target().id !== undefined  && edge.data("label") === relation && edgeScope(edge))
+                    edgesToRestore.restore();
+                } else {
+                    next[relation].restore();
+                    next[relation] = null;
+                }
+            }
+            return next;
+        };
+        mutateState((s) => over(hiddenEdgesLens, updateHiddenEdges, s));
     }
 
 	function setLineBends({ checked, name, value }) {
 		if (!state.cy || !checked) return;
 		state.cy.edges(`[label = "${name}"]`).style('curve-style', value);
 	}
+
+    function getUniqueEdgeLabels() {
+        return Array.from((state.hcy ? new Set(deriveRelationshipLabels(state.hcy.json().elements)) : new Set()).union(state.hiddenNodes.getRemovedEdgeLabels()).union(new Set(deriveRelationshipLabels(state.cy.json().elements))))
+    }
 
 	function fillRelationshipToggles(pCy = state.cy, elementId = '#reltab') {
 		const ctx = { pCy };
@@ -132,7 +138,7 @@ export function createActions({ state, ui }) {
             return result;
         }
 		return pipe(
-			(ctxIn) => ({ ...ctxIn, edgeLabels: deriveRelationshipLabels(state.hcy.json().elements) }),
+			(ctxIn) => ({ ...ctxIn, edgeLabels: getUniqueEdgeLabels() }),
 			tap(({ edgeLabels }) => {
 				ui.renderRelationshipToggles(elementId, groupEdgeLabels(edgeLabels), {
 					onToggleEdge: (checkbox) => setEdgeVisibilityViaCheckbox(checkbox, pCy),
@@ -454,6 +460,9 @@ export function createActions({ state, ui }) {
     function toggleNodes(elementId, expand) {
         if (expand) {
             expansionLayouter.layoutExpandClasses(state, state.hiddenNodes)
+            // TODO hide edges
+            setEdgeVisibilityPreset(elementId, state.cy, 'class')
+            // fillRelationshipToggles(state.cy, elementId)
         } else {
             expansionLayouter.reset(state)
         }
@@ -477,7 +486,7 @@ export function createActions({ state, ui }) {
     }
 
     function setEdgeVisibilityPreset(elementId, statecy, preset="method") {
-        const allLabels = deriveRelationshipLabels(state.hcy.json().elements)
+        const allLabels = getUniqueEdgeLabels()
         let defaultInspectEdges = {};
         allLabels.forEach((label) => defaultInspectEdges[label] = false)
         if (preset === "method") {

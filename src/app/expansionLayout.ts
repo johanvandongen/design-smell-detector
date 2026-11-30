@@ -16,7 +16,6 @@ export class ExpansionLayout {
                 y: node.position("y"),
                 height: node.height(),
             };
-            console.log(node.id(), node.position("x"))
         });
         this.classBaseline = classBaseline
         return classBaseline
@@ -32,7 +31,7 @@ export class ExpansionLayout {
                 });
             }
         });
-        if (this.nodeToggler) {this.nodeToggler.remove()}
+        if (this.nodeToggler) {this.nodeToggler.toggleNodesOff()}
         if (this.viewport) {
             state.cy.animate(this.viewport);
         }

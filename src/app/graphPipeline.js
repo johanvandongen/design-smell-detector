@@ -274,7 +274,7 @@ function setHideMethods(cy, state) {
     } else if (state.id === "#tab-preview") {
         state.hiddenNodes = new PreviewNodeToggler(state.cy)
     }
-    state.hiddenNodes.remove()
+    state.hiddenNodes.toggleNodesOff()
 }
 
 const stageRemoveExtraNodes = tap(({ cy }) => removeExtraNodes(cy));

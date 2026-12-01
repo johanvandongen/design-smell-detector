@@ -30,6 +30,10 @@ export abstract class NodeToggler {
         this.removeExpandClassAndLabel(this.getAllClassIds())
     }
 
+    public toggleAllOn() {
+        this.toggleNodesOn(this.getAllNodes())
+    }
+
     toggleNodesOn(elements: CollectionReturnValue) {
         if (this.toggleStrategy === "remove") {
             elements.restore()
@@ -90,6 +94,30 @@ export class SCCNodeToggler extends NodeToggler {
         cy.nodes('.CD-smell').forEach((clasz) => {
             this.methods[clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Operation"))
             this.variables[clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Variable"))
+        })
+    }
+
+    update(cy: cytoscape.Core) {
+        // Remove all elements that are no longer cyclic
+        this.getAllClassIds().forEach((id) => {
+            const classLabels = cy.getElementById(id).data("labels")
+            if (classLabels && !classLabels.includes("CD-smell")) {
+                this.methods[id].connectedEdges().remove()
+                this.variables[id].connectedEdges().remove()
+                this.methods[id].remove()
+                this.variables[id].remove()
+                delete this.methods[id]
+                delete this.variables[id]
+            }
+        })
+        // Add new cyclic classes
+        cy.nodes('.CD-smell').forEach((clasz) => {
+            if (!Object.hasOwn(this.methods, clasz.id())) {
+                this.methods[clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Operation"))
+            }
+            if (!Object.hasOwn(this.variables, clasz.id())) {
+                this.variables[clasz.id()] = clasz.children().filter((n) => nodeHasLabel(n, "Variable"))
+            }
         })
     }
 

@@ -270,7 +270,11 @@ function setHideMethods(cy, state) {
     cy.nodes('.Variable').filter((n) => n.parent().data("labels") !== undefined && !(hasAnyLabel(n, ["Modified"]) || hasAnyLabel(n.parent(), ['CD-smell', "inspect"]))).remove();
 
     if (state.id === "#tab-baseline") {
-        state.hiddenNodes = new SCCNodeToggler(state.cy)
+        if (state.hiddenNodes instanceof SCCNodeToggler) {
+            state.hiddenNodes.update(state.cy)
+        } else {
+            state.hiddenNodes = new SCCNodeToggler(state.cy)
+        }
     } else if (state.id === "#tab-preview") {
         state.hiddenNodes = new PreviewNodeToggler(state.cy)
     }

@@ -167,6 +167,7 @@ export function createActions({ state, ui }) {
             }
         }
         const labels = deriveRelationshipLabels(state.hcy.json().elements)
+        state.hiddenNodes.toggleAllOn()
         labels.forEach((label) => {
             setEdgeVisibilityViaRelation(label, true, pCy, ui.$all(`${elementId} input[name="showrels"]`))
         })
@@ -509,6 +510,7 @@ export function createActions({ state, ui }) {
 	return {
 		applyInitialColor,
 		colorNodes,
+        toggleNodes,
 		toggleVisibility,
 		setEdgeVisibility,
         setEdgeVisibilityViaRelation,

@@ -146,7 +146,9 @@ export class SCCInspectionController {
         // Add new SCC labels
         newSCCs.forEach((scc) => {
             scc.forEach((id) => {
-                cynew.getElementById(id).data("labels").push("CD-smell")
+                const node = cynew.getElementById(id)
+                node.data("labels").push("CD-smell")
+                node.addClass("CD-smell")
             })
         })
 
@@ -288,7 +290,7 @@ export class SCCInspectionController {
         }
     }
 
-    acceptRefactoring = async (ctx: Context, refactoring: RefactorSuggestion) => {
+    acceptRefactoring = (ctx: Context, refactoring: RefactorSuggestion) => {
         const changeSet = this.getChangeSetForRefactoring(ctx.state.hcy, refactoring)
         applyRefactoringChangeSet(ctx.state.hcy, changeSet, ctx.state)
         
@@ -329,6 +331,7 @@ export class SCCInspectionController {
         // }
 
         stageRunVisualPipeline(ctx)
+        ctx.actions.toggleNodes("#tab-baseline", false)
         ctx.actions.applyInitialColor(ctx.state.cy);
         ctx.actions.setEdgeVisibilityPreset('#tab-baseline', ctx.state.cy, 'calls')
         ctx.ui.renderDescription(refactoring.description, '#cycle-description', 'Accepted refactoring')

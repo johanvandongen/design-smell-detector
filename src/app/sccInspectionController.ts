@@ -102,6 +102,7 @@ export class SCCInspectionController {
             }
     
             rankedRefactorings.sort((a, b) => b.score - a.score)
+            this.removeModificationLabels(ctx.state.cy)
             return rankedRefactorings
     }
 
@@ -159,7 +160,7 @@ export class SCCInspectionController {
         })
     }
     
-    removeModificationLabels(cy: cytoscape.Core) {
+    removeModificationLabels(cy: cytoscape.Core, removeExpabded: boolean = true) {
         const labelsToBeRemoved = ["New", "Modified"]
         labelsToBeRemoved.forEach((label) => {
             cy.$(label).forEach((ele) => {
@@ -167,7 +168,9 @@ export class SCCInspectionController {
                     const newLabels = ele.data("labels").filter((l: string) => l !== label)
                     ele.data("labels", newLabels);
                     ele.removeClass(label)
-                    ele.removeClass("Expanded")
+                    if (removeExpabded) {
+                        ele.removeClass("Expanded")
+                    }
                 }
             })
         })
@@ -243,7 +246,9 @@ export class SCCInspectionController {
         const changeSet = this.getChangeSetForRefactoring(ctx.state.hcy, refactoring)
         statePreview.cy = cynew;
         statePreview.hcy = null; //await ctx.cyAdapter.createHeadless(elements); // hcy is only used to derive edgelabals in preview which is not enough reason to create a new graph due to the performance/space overhead
+        this.removeModificationLabels(cynew)
         applyRefactoringChangeSet(statePreview.cy, changeSet, ctx.state)
+        this.unmarkRemovedPreviewEdges(ctx);
         this.markRemovedPreviewEdges(ctx, changeSet);
         const scc = ctx.state.stronglyConnectedComponents[ctx.state.inspect.index]
         
@@ -336,6 +341,8 @@ export class SCCInspectionController {
         ctx.actions.setEdgeVisibilityPreset('#tab-baseline', ctx.state.cy, 'calls')
         ctx.ui.renderDescription(refactoring.description, '#cycle-description', 'Accepted refactoring')
         this.listRefactorings(ctx)
+        ctx.ui.removeScopes("#tab-baseline")
+        ctx.ui.removeScopes("#tab-preview")
         relayout(ctx.state.cy, ctx.ui.$('#selectlayout').options[ctx.ui.$('#selectlayout').selectedIndex].value);
         ctx.state.cy.once('layoutstop', () => ctx.state.cy.animate({fit: {eles: changeSet.focus}}));
     }

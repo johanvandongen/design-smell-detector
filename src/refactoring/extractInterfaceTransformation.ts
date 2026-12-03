@@ -71,7 +71,7 @@ export class ExtractInterfaceTransformation {
             }})
         refactoringChangeSet.addedEdges.push({
             source: targetNode.id(), target: newInterfaceId, label: 'specializes', labels: ["New"],
-            interaction: "",
+            interaction: "specializes",
             group: "edges"
         })
         refactoringChangeSet.description = `Added interface ${newInterfaceId}`
@@ -124,8 +124,8 @@ export class ExtractInterfaceTransformation {
         //         IRefactoringStrategy.removeEdge(refactoringChangeSet, edge)
         //     }
         // })
-        const removeComposedEdges = cy.edges().filter((e) => e.target().id() === targetNode.id() && (edgeHasLabel(e, "accepts") || edgeHasLabel(e, "holds") || edgeHasLabel(e, "produces") || edgeHasLabel(e, "calls"))).map((e) => e.id())
-        refactoringChangeSet.removeEdgeIds.push(...removeComposedEdges)
+        // const removeComposedEdges = cy.edges().filter((e) => e.target().id() === targetNode.id() && (edgeHasLabel(e, "accepts") || edgeHasLabel(e, "holds") || edgeHasLabel(e, "produces") || edgeHasLabel(e, "calls"))).map((e) => e.id())
+        // refactoringChangeSet.removeEdgeIds.push(...removeComposedEdges)
 
         return {changeSet: refactoringChangeSet, interfaceId: newInterfaceId}
     }

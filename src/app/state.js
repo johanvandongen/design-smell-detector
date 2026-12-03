@@ -1,7 +1,8 @@
 import { DEFAULT_COLOR_MAP, DEFAULT_COLOR_ORDER, PARENT_REL } from './constants.js';
 
-export function createAppState() {
+export function createAppState(id) {
 	return {
+        id,
 		cy: null,
 		hcy: null,
 		layers: [],
@@ -17,7 +18,7 @@ export function createAppState() {
 		colorOrder: { ...DEFAULT_COLOR_ORDER },
 		hiddenEdges: {},
 		flip: false,
-		zoom: { value: 1 },
+		// zoom: { value: 1 },
 		expandedNodesIdx: [],
 		collapsedNodes: [],
 		parentRel: PARENT_REL,

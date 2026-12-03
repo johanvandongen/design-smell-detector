@@ -48,7 +48,6 @@ export class DependencyInjectionStrategy implements IRefactoringStrategy<Depende
         })
         refactoringChangeSet.updatedNodes.push({id: suggestion.fieldId, newLabel: "Modified"})
         refactoringChangeSet.focus = newMethodId
-
         
         // Modify edges
         const instantiatesEdges = field.outgoers().edges().filter((e) => edgeHasLabel(e, "instantiates"))
@@ -67,7 +66,6 @@ export class DependencyInjectionStrategy implements IRefactoringStrategy<Depende
         const e = setMethodNewParameterizesEdge //shorthand
 
         if (fieldHasInterfaceType) {
-            // refactoringChangeSet.addedEdges.push(setMethodNewParameterizesEdge)
             IRefactoringStrategy.addEdgeInteraction(cy, refactoringChangeSet, e.interaction, e.source, e.sourceClass, e.target, e.targetClass)
             return refactoringChangeSet 
         }

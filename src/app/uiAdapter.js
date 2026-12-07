@@ -142,7 +142,7 @@ export function createUiAdapter() {
                         )),
                     ]);
             },
-            listScopes(elementId, scopes, defaultSelected, exit, selectScope, toggleNodes) {
+            listScopes(elementId, scopes, defaultSelected, handlers) {
                 let toggledNodesShown = false;
                 
                 const toggleNodesText = h('span', {}, "Show method and fields")
@@ -157,7 +157,7 @@ export function createUiAdapter() {
                             change: (event) => {
                                 toggledNodesShown = !toggledNodesShown;
                                 toggleNodesText.innerHTML = toggledNodesShown ? "Hide method and fields" : "Show method and fields"
-                                toggleNodes(event.target.checked)
+                                handlers.toggleNodes(event.target.checked)
                             },
                         }, (e) => {
                             e.checked = false;
@@ -172,17 +172,22 @@ export function createUiAdapter() {
                                 name: 'scope',
                                 value: scope,
                             }, [], {
-                                change: (event) => selectScope(event.target),
+                                change: (event) => handlers.selectScope(event.target),
                             }, (e) => {
                                 e.checked = defaultSelected.has(scope);
                             }),
                             scope,
                         ]),
                     )),
+                    h('button', {}, 'Focus zoom', {
+                        click: (event) => {
+                            handlers.zoom()
+                        }
+                    }),
                     // h('button', {}, 'Exit CD inspection mode', {
                     //     click: (event) => {
                     //         document.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
-                    //         exit()
+                    //         handlers.exit()
                     //     }
                     // }),
                 ])

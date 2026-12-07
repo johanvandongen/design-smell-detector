@@ -478,7 +478,15 @@ export function createActions({ state, ui }) {
         if (state.inspect === null) {
             ui.removeScopes()
         } else {
-            ui.listScopes(elementId, ["Inside", "Boundary", "Outside"], state.inspect.scopes, () => {state.inspect = null, toggleNodes(elementId, false), ui.removeScopes(elementId)}, selectScope, (value) => toggleNodes(elementId, value))
+            ui.listScopes(elementId, ["Inside", "Boundary", "Outside"], state.inspect.scopes, {
+                exit: () => {
+                    state.inspect = null, toggleNodes(elementId, false), 
+                    ui.removeScopes(elementId)
+                }, 
+                selectScope: selectScope, 
+                toggleNodes: (value) => toggleNodes(elementId, value),
+                zoom: () => statecy.animate({fit: {eles: state.inspect.fitElements, padding: 100}})
+            })
         }
     }
 

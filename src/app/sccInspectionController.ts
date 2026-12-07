@@ -52,7 +52,8 @@ export class SCCInspectionController {
             index: idx,
             hiddenEdges: {},
             scopes: new Set(["Inside"]),
-            nodes: inspect.nodes
+            nodes: inspect.nodes,
+            fitElements: inspect.fitElements
         }
         
         this.listRefactorings(ctx)
@@ -64,7 +65,7 @@ export class SCCInspectionController {
         
         const description = cycleAnalyser.getInspectDescription(ctx.state.cy, scc)
         ctx.ui.renderCycleDescription(description);
-        ctx.state.cy.animate({fit: {eles: inspect.fitElements}})
+        ctx.state.cy.animate({fit: {eles: inspect.fitElements, padding: 100}})
     }
 
     rankRefactorings = async (ctx: Context, refactorings: RefactorSuggestion[]) => {
@@ -218,7 +219,8 @@ export class SCCInspectionController {
         // TODO: not complete hidden methods/fields might have marked edge
         ctx.state.cy.edges().forEach((edge: any) =>  edge.data("kind", null))
         for (const label of Object.keys(ctx.state.hiddenEdges)) {
-             ctx.state.hiddenEdges[label].forEach((edge: any) =>  edge.data("kind", null))
+            if (!ctx.state.hiddenEdges[label]) {continue}
+            ctx.state.hiddenEdges[label].forEach((edge: any) =>  edge.data("kind", null))
         }
 
         // ctx.state.cy.nodes().forEach((n: any) => {
@@ -272,6 +274,7 @@ export class SCCInspectionController {
             hiddenEdges: {},
             scopes: new Set(["Inside"]),
             nodes: inspect.nodes,
+            fitElements: inspect.fitElements
             // expandNodes: Object.keys(statePreview.hiddenNodes['variables']).concat(Object.keys(statePreview.hiddenNodes['methods']))
         }
         
@@ -279,7 +282,7 @@ export class SCCInspectionController {
         actionsPreview.initializePostRender(cynew, "#tab-preview");
         actionsPreview.setEdgeVisibilityPreset("#tab-preview", statePreview.cy, "class")
 
-        cynew.once('layoutstop', () => cynew.animate({fit: {eles: inspect.fitElements}}));
+        cynew.once('layoutstop', () => cynew.animate({fit: {eles: inspect.fitElements, padding: 100}}));
     }
 
     getChangeSetForRefactoring = (graph: cytoscape.Core, refactoring: RefactorSuggestion) => {
@@ -344,7 +347,7 @@ export class SCCInspectionController {
         ctx.ui.removeScopes("#tab-baseline")
         ctx.ui.removeScopes("#tab-preview")
         relayout(ctx.state.cy, ctx.ui.$('#selectlayout').options[ctx.ui.$('#selectlayout').selectedIndex].value);
-        ctx.state.cy.once('layoutstop', () => ctx.state.cy.animate({fit: {eles: changeSet.focus}}));
+        ctx.state.cy.once('layoutstop', () => ctx.state.cy.animate({fit: {eles: changeSet.focus, padding: 100}}));
     }
 
     inspectNodes = (nodes: string[], cy: cytoscape.Core) => {

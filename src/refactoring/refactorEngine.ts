@@ -114,7 +114,7 @@ export class RefactorEngine {
     private interfaceCanReplaceClass(targetClass: cytoscape.NodeSingular, scc: string[]): boolean {
         const fieldUsers: string[] = targetClass.data("properties.fieldUsers") ?? [];
         const isNestedIn = (inner: string, outer: string) => inner.startsWith(outer + "$");
-        return !scc.some((id) => fieldUsers.includes(id) || isNestedIn(id, targetClass.id()) || isNestedIn(targetClass.id(), id));
+        return !scc.some((id) => fieldUsers.includes(id) && (isNestedIn(id, targetClass.id()) || isNestedIn(targetClass.id(), id)));
     }
 
     private extractInterface(scc: string[]) {

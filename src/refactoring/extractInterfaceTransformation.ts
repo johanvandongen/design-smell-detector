@@ -7,6 +7,13 @@ import { edgeIsComposed } from "../graphPreProcessing/graphPreprocessor.js";
 
 export class ExtractInterfaceTransformation {
 
+    /**
+     * Interface methods are always public, so a non-public method can only move to the interface if it is made public first.
+     * true: make them public and move them as well. Shows whether the cycle can technically be removed, but weakens encapsulation.
+     * false: only move the public methods. Calls to the other methods keep pointing to the class.
+     */
+    static MAKE_METHODS_PUBLIC = true;
+
     static addEdge(changeSet: RefactoringChangeSet, edge: cytoscape.EdgeSingular, sourceParent: string, targetParent: string, source?: string) {
         if (source) {
             changeSet.addedEdges.push({
@@ -78,7 +85,7 @@ export class ExtractInterfaceTransformation {
         
         const getClass = (n: cytoscape.NodeSingular) => n.data("labels").includes("Type") ? n : n.parent().first();
         // Add original methods to interface
-        const originalClassMethods = targetNode.children().filter((child) => nodeHasKind(child, "method"));
+        const originalClassMethods = targetNode.children().filter((child) => nodeHasKind(child, "method") && (this.MAKE_METHODS_PUBLIC || child.data("properties.visibility") === "public"));
         originalClassMethods.forEach((method) => 
             {
                 const newMethodId = newInterfaceId + method.id();

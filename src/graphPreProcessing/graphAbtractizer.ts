@@ -107,6 +107,17 @@ export class GraphAbtractizer {
         );
 
         /**
+         * Store on each class which other classes use its fields. The 'uses' edges themselves are not part of the abstract graph.
+         */
+        const usesField = (edges['uses'] || []).filter((edge) => nodes[edge.target]?.properties.kind === "field");
+        lift(edges['encapsulates'] || [], usesField, "usesFieldsOf").filter(
+            (edge) => edge.source !== edge.target && nodes[edge.target]
+        ).forEach(({ source, target }) => {
+            const properties = nodes[target].properties;
+            properties.fieldUsers = [...(properties.fieldUsers ?? []), source];
+        });
+
+        /**
          * Identify top-level classes by analyzing "contains" edges
          */
         const nestedClassSet = new Set(

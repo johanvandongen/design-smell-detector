@@ -106,6 +106,17 @@ export class RefactorEngine {
         return refactorings;
     }
 
+    /**
+     * An interface cannot replace the dependency on a class if another class in the scc
+     * - uses its fields, since an interface has no instance fields
+     * - is nested in it or encloses it, since nested classes share private members and an implicit reference to the outer object
+     */
+    private interfaceCanReplaceClass(targetClass: cytoscape.NodeSingular, scc: string[]): boolean {
+        const fieldUsers: string[] = targetClass.data("properties.fieldUsers") ?? [];
+        const isNestedIn = (inner: string, outer: string) => inner.startsWith(outer + "$");
+        return !scc.some((id) => fieldUsers.includes(id) || isNestedIn(id, targetClass.id()) || isNestedIn(targetClass.id(), id));
+    }
+
     private extractInterface(scc: string[]) {
         const refactorings: ExtractInterfaceSuggestion[] = []
         scc.forEach((nodeId) => {
@@ -167,6 +178,7 @@ export class RefactorEngine {
                 }
             });
         });
-        return refactorings;
+        return refactorings.filter((r) => this.interfaceCanReplaceClass(this.cy.getElementById(r.targetClass), scc));
+        // return refactorings;
     }
 }

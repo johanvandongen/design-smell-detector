@@ -10,6 +10,8 @@ import { createAppState } from './state.js';
 import { ExtractInterfaceStrategy } from '../refactoring/extractInterfaceStrategy';
 import { DependencyInjectionStrategy } from '../refactoring/dependencyInjectionStrategy'
 import { MoveMethodStrategy } from '../refactoring/moveMethodStrategy'
+import { ExtractStaticMembersStrategy } from '../refactoring/extractStaticMembersStrategy'
+import { ExtractGenericInterfaceStrategy } from '../refactoring/extractGenericInterfaceStrategy'
 //@ts-ignore
 import { relayout } from '../uiControls/graphPanel.js';
 //@ts-ignore
@@ -293,6 +295,10 @@ export class SCCInspectionController {
                 return (new DependencyInjectionStrategy()).apply(graph, refactoring);
             case "move-method":
                 return (new MoveMethodStrategy()).apply(graph, refactoring);
+            case "extract-static-members":
+                return (new ExtractStaticMembersStrategy()).apply(graph, refactoring);
+            case "extract-generic-interface":
+                return (new ExtractGenericInterfaceStrategy()).apply(graph, refactoring);
             default:
                 throw Error("No strategy found to apply refactoring of kind: " + refactoring);
         }

@@ -2,11 +2,15 @@ import cytoscape from 'cytoscape';
 // @ts-ignore
 import { nodeHasLabel, edgeHasLabel, nodeHasKind } from '../utilities/utils.js';
 import { MoveMethodDetector, MoveMethodSuggestion } from './moveMethodDetector.js';
+import { ExtractStaticMembersDetector, ExtractStaticMembersSuggestion } from './extractStaticMembersDetector.js';
+import { ExtractGenericInterfaceDetector, ExtractGenericInterfaceSuggestion } from './extractGenericInterfaceDetector.js';
 
 export type RefactorSuggestion =
     | ExtractInterfaceSuggestion
     | DependencyInjectionSuggestion
-    | MoveMethodSuggestion;
+    | MoveMethodSuggestion
+    | ExtractStaticMembersSuggestion
+    | ExtractGenericInterfaceSuggestion;
 
 export interface ExtractInterfaceSuggestion {
     kind: "extract-interface";
@@ -34,7 +38,11 @@ export class RefactorEngine {
     public suggestRefactoringsForSCC(scc: string[]): RefactorSuggestion[] {
         const moveMethodDetector = new MoveMethodDetector(this.cy);
         const refactorings = [...this.extractInterface(scc), ...this.dependencyInjection(scc), ...moveMethodDetector.detect(scc)];
-        const mergedRefactorings = this.mergeRefactorings(refactorings)
+        // Extract Static Members removes its own duplicates, and suggestions with the same targetClass can move different members
+        const mergedRefactorings = [...this.mergeRefactorings(refactorings), ...new ExtractStaticMembersDetector(this.cy).detect(scc)]
+        // Extract Generic Interface is offered for the same classes as Extract Interface
+        const interfaceTargets = mergedRefactorings.filter((r) => r.kind === "extract-interface").map((r) => r.targetClass);
+        mergedRefactorings.push(...new ExtractGenericInterfaceDetector(this.cy).detect(scc, interfaceTargets));
         // for (const r of mergedRefactorings) {
         //     console.log(r);
         // }

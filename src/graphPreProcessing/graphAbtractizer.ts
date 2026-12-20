@@ -118,6 +118,14 @@ export class GraphAbtractizer {
         });
 
         /**
+         * Store on each method, constructor and initializer which fields it uses, for refactorings that move fields.
+         */
+        usesField.filter((edge) => nodes[edge.source]).forEach(({ source, target }) => {
+            const properties = nodes[source].properties;
+            properties.usedFields = [...(properties.usedFields ?? []), target];
+        });
+
+        /**
          * Identify top-level classes by analyzing "contains" edges
          */
         const nestedClassSet = new Set(

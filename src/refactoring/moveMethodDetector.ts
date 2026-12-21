@@ -1,6 +1,7 @@
 import cytoscape from 'cytoscape';
 // @ts-ignore
 import { edgeHasLabel, nodeHasKind } from '../utilities/utils.js';
+import { JavaGraph } from '../utilities/javaGraph.js';
 
 export interface MoveMethodSuggestion {
     kind: "move-method";
@@ -56,7 +57,7 @@ export class MoveMethodDetector {
         const targetClassShouldNotHaveSameMethodSignature = !this.similarLocalMethodInTargetClass(method, targetClass);
         const movedMethodShouldNotOverrideAbstractMethod = !this.abstractMethodsToBeOverridden(method.parent().first()).includes(method.data("properties.simpleName"));
         const movedMethodShouldNotBeAbstract = !this.abstract(method);
-        const targetShouldNotBeInterface = !this.isInterface(targetClass);
+        const targetShouldNotBeInterface = !JavaGraph.isInterface(targetClass);
         const movedMethodShouldNotCallSuper = true; // TODO: graph should contain information about method calls, but it currently does not. So we cannot check if the method calls super. This is a limitation of the current implementation.
         return targetClassShouldNotHaveSameMethodSignature && movedMethodShouldNotOverrideAbstractMethod && movedMethodShouldNotBeAbstract && targetShouldNotBeInterface && movedMethodShouldNotCallSuper;
     }
@@ -76,9 +77,8 @@ export class MoveMethodDetector {
     }
 
     // Hacky fix. Graph should contain information about whether a method is abstract or not, but it currently does not. So we check the source text for the word "abstract" to determine if it is abstract.
-    private abstract = (n: cytoscape.NodeSingular) => nodeHasKind(n, "method") && (n.data("properties.sourceText") && n.data("properties.sourceText").includes("abstract") || this.isInterface(n.parent().first()))
+    private abstract = (n: cytoscape.NodeSingular) => nodeHasKind(n, "method") && (n.data("properties.sourceText") && n.data("properties.sourceText").includes("abstract") || JavaGraph.isInterface(JavaGraph.classOf(n)))
     private fieldIsNotPrivate = (n: cytoscape.NodeSingular) => nodeHasKind(n, "field") && n.data("properties.visibility") !== "private";
-    private isInterface = (n: cytoscape.NodeSingular) => n.data("properties.kind") === "interface"
     private hasParameterOfType = (method: cytoscape.NodeSingular, targetClass: cytoscape.NodeSingular): boolean => {
         return this.hasType(method, targetClass, 'parameterizes');
     };
@@ -109,37 +109,19 @@ export class MoveMethodDetector {
         return fields.toArray().some((field) => this.hasType(field, targetClass, "typed"));
     }
 
-    private getSuperClass = (clasz: cytoscape.NodeSingular): cytoscape.NodeSingular | null => {
-        const specializeEdges = clasz.outgoers().filter((e) => edgeHasLabel(e, "specializes")).edges()
-        if (specializeEdges.length >= 2) {
-            // throw new Error(`Class ${clasz.data("name")} has multiple specialize edges. This is not supported.`);
-        }
-
-        if (specializeEdges.length === 0) {
-            return null;
-        }
-        return specializeEdges.first().target();
-    }
-
+    /** Names of the abstract methods in the superclasses and interfaces of a class. A method that implements an interface method overrides it too. */
     private abstractMethodsToBeOverridden = (clasz: cytoscape.NodeSingular): string[] => {
-        const superClass = this.getSuperClass(clasz);
-        if (!superClass) { return []; }
-        const abstractMethods = superClass.children().filter((child) => nodeHasKind(child, "method") && this.abstract(child)).map((method) => method.data("properties.simpleName"));
-        return abstractMethods.concat(this.abstractMethodsToBeOverridden(superClass));
+        return [...JavaGraph.superclasses(clasz), ...JavaGraph.interfaces(clasz)].flatMap((supertype) => JavaGraph.methods(supertype).filter(this.abstract).map((method) => method.data("properties.simpleName")));
     }
 
+    /** Non-private fields declared in the superclasses of a class */
     private inheritedFields = (clasz: cytoscape.NodeSingular): cytoscape.NodeCollection => {
-        const superClass = this.getSuperClass(clasz);
-        if (!superClass) { return this.cy.collection(); }
-        const fields = superClass.children().filter((child) => nodeHasKind(child, "field") && this.fieldIsNotPrivate(child)).nodes()
-        return fields.union(this.inheritedFields(superClass));
+        return JavaGraph.superclasses(clasz).reduce((fields, superclass) => fields.union(JavaGraph.fields(superclass).filter(this.fieldIsNotPrivate)), this.cy.collection());
     }
 
+    /** Non-abstract methods declared in the superclasses of a class */
     private inheritedMethods = (clasz: cytoscape.NodeSingular): cytoscape.NodeCollection => {
-        const superClass = this.getSuperClass(clasz);
-        if (!superClass) { return this.cy.collection(); }
-        const methods = superClass.children().filter((child) => nodeHasKind(child, "method") && !this.abstract(child)).nodes()
-        return methods.union(this.inheritedMethods(superClass));
+        return JavaGraph.superclasses(clasz).reduce((methods, superclass) => methods.union(JavaGraph.methods(superclass).filter((method) => !this.abstract(method))), this.cy.collection());
     }
 
     private hasAssignment = (sourceText: string, variable: string ) => {

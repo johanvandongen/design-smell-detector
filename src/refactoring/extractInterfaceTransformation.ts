@@ -3,7 +3,7 @@ import cytoscape from "cytoscape";
 import { nodeHasKind, edgeHasLabel } from '../utilities/utils.js';
 import { ExtractInterfaceSuggestion } from "./refactorEngine.js";
 import { IRefactoringStrategy, RefactoringChangeSet } from "./IRefactoringStrategy.js";
-import { edgeIsComposed } from "../graphPreProcessing/graphPreprocessor.js";
+import { edgeIsComposed, NodeData, EdgeData } from "../graphPreProcessing/graphPreprocessor.js";
 import { JavaGraph } from "../utilities/javaGraph.js";
 
 export class ExtractInterfaceTransformation {
@@ -15,9 +15,27 @@ export class ExtractInterfaceTransformation {
      */
     static MAKE_METHODS_PUBLIC = true;
 
-    /** The interfaces that the new interface extends: all interfaces of the class, except those that another one of them already extends */
-    static interfacesToExtend(targetNode: cytoscape.NodeSingular): cytoscape.NodeSingular[] {
-        const interfaces = JavaGraph.interfaces(targetNode);
+    /**
+     * Clients may call methods on the class that it inherits from a superclass (see inheritedMethodsCalledByClients), so an interface has to declare them.
+     * true: each superclass that implements such a method gets an interface that declares it. The new interfaces follow the class hierarchy:
+     *       IPolygonFigure extends IAttributeFigure extends Figure, as PolygonFigure extends AttributeFigure extends AbstractFigure implements Figure.
+     *       Every interface then only declares methods that its class implements.
+     * false: the interface of the class declares them itself. Adds no other types, but declares methods that the class only inherits.
+     * Both compile, and the class implements the methods through inheritance in both cases.
+     * 
+     * Example Suppose we class A extends class AA and a client B which calls a method m of AA on an object of A. 
+     *  true: next to IA, also extracts interface IAA with method m, and interface IA extends IAA.
+     *  false: extracts only interface IA and declares the method m in it (which A implements through inheritance).
+     */
+    static EXTRACT_SUPERCLASS_INTERFACES = true;
+
+    /**
+     * The existing interfaces that the new interface of a type extends: all interfaces of the type, except those that another one of them already extends.
+     * If a superclass of the type also gets a new interface (nextSuperclass), its interfaces are left out too: that new interface extends them.
+     */
+    static interfacesToExtend(type: cytoscape.NodeSingular, nextSuperclass: cytoscape.NodeSingular | null = null): cytoscape.NodeSingular[] {
+        const ofNextSuperclass = new Set(nextSuperclass ? JavaGraph.interfaces(nextSuperclass).map((i) => i.id()) : []);
+        const interfaces = JavaGraph.interfaces(type).filter((i) => !ofNextSuperclass.has(i.id()));
         const extendedByOther = new Set(interfaces.flatMap((i) => JavaGraph.interfaces(i).map((e) => e.id())));
         return interfaces.filter((i) => !extendedByOther.has(i.id()));
     }
@@ -34,22 +52,44 @@ export class ExtractInterfaceTransformation {
 
     /**
      * Methods that the class inherits from a superclass in the project, that neither the class nor its interfaces declare,
-     * and that a client calls on an object other than itself. They are found by name in the source text, which states every receiver
-     * explicitly (this.getFillColor()), so a call on this or super does not count.
+     * and that a client calls on an object other than itself.
      */
     static inheritedMethodsCalledByClients(targetNode: cytoscape.NodeSingular): cytoscape.NodeSingular[] {
-        const declared = new Set([targetNode, ...JavaGraph.interfaces(targetNode)].flatMap((t) => t.children().map(JavaGraph.signature)));
-        const inherited = new Map<string, cytoscape.NodeSingular>(); // nearest declaration of each signature
-        JavaGraph.superclasses(targetNode).forEach((superclass) => JavaGraph.methods(superclass).forEach((m) => {
-            const signature = JavaGraph.signature(m);
-            if (!declared.has(signature) && !inherited.has(signature)) { inherited.set(signature, m); }
-        }));
-        const calledOnOtherObject = (text: string, name: string) => [...text.matchAll(new RegExp(`\\.${name}\\(`, "g"))]
-            .some((match) => !/(^|[^\w$.])(this|super)$/.test(text.slice(0, match.index)));
         const clients = this.clients(targetNode);
-        return [...inherited.values()].filter((m) => clients.some((client) =>
-            client.children().outgoers('edge[label="invokes"]').targets().filter((t) => t.id() === m.id()).nonempty()
-            && calledOnOtherObject(JavaGraph.sourceText(client), m.data("properties.simpleName"))));
+        const calledByAClient = (method: cytoscape.NodeSingular) => clients.some((client) => this.callsOnOtherObject(client, method));
+        return this.undeclaredInheritedMethods(targetNode).filter(calledByAClient);
+    }
+
+    /** Methods of the superclasses whose signature neither the class nor its interfaces declare. For a signature in several superclasses, the nearest one. */
+    private static undeclaredInheritedMethods(targetNode: cytoscape.NodeSingular): cytoscape.NodeSingular[] {
+        const classAndInterfaces = [targetNode, ...JavaGraph.interfaces(targetNode)];
+        const declared = new Set(classAndInterfaces.flatMap((type) => type.children().map(JavaGraph.signature)));
+        const inherited = new Map<string, cytoscape.NodeSingular>();
+        for (const superclass of JavaGraph.superclasses(targetNode)) {
+            JavaGraph.methods(superclass).forEach((method) => {
+                const signature = JavaGraph.signature(method);
+                if (!declared.has(signature) && !inherited.has(signature)) {
+                    inherited.set(signature, method);
+                }
+            });
+        }
+        return [...inherited.values()];
+    }
+
+    /**
+     * Whether a client calls a method on an object other than itself. The graph only shows that it calls the method;
+     * the source text shows on what, because the export writes every receiver (this.getFillColor()).
+     */
+    private static callsOnOtherObject(client: cytoscape.NodeSingular, method: cytoscape.NodeSingular): boolean {
+        const invokedByClient = client.children().outgoers('edge[label="invokes"]').targets();
+        if (!invokedByClient.contains(method)) {
+            return false;
+        }
+        const text = JavaGraph.sourceText(client);
+        const calls = [...text.matchAll(new RegExp(`\\.${method.data("properties.simpleName")}\\(`, "g"))];
+        const receiverIsThisOrSuper = (call: RegExpMatchArray) => /(^|[^\w$.])(this|super)$/.test(text.slice(0, call.index));
+        return calls.some((call) => !receiverIsThisOrSuper(call));
+        // return true;
     }
 
     /**
@@ -107,12 +147,94 @@ export class ExtractInterfaceTransformation {
         }
     }
     
+    /**
+     * Adds the supertypes of the new interface, so that it can be passed where a supertype of the class is expected (such as super(owner) with a Figure parameter).
+     * Declares the inherited methods that clients call, as EXTRACT_SUPERCLASS_INTERFACES says.
+     * The calls keep pointing to the superclass, since the graph does not show on which object a method is called.
+     */
+    private static addSupertypes(cy: cytoscape.Core, changeSet: RefactoringChangeSet, targetNode: cytoscape.NodeSingular, newInterfaceId: string) {
+        const methods = this.inheritedMethodsCalledByClients(targetNode);
+        // if (methods.length === 0) {
+        //     console.log(`No inherited methods called by clients of ${targetNode.data("properties.simpleName")}`);
+        //     return;
+        // }
+        // methods.forEach((method) => console.log(`Inherited method ${JavaGraph.signature(method)} of ${targetNode.data("properties.simpleName")} called by clients`));
+
+        if (!this.EXTRACT_SUPERCLASS_INTERFACES) {
+            this.extendInterfaces(changeSet, newInterfaceId, targetNode, null);
+            methods.forEach((method) => this.declareInheritedMethod(cy, changeSet, method, newInterfaceId, targetNode, newInterfaceId));
+            return;
+        }
+
+        // Superclasses that implement one of the methods get an interface that declares it, nearest first
+        const implementsOneOf = (superclass: cytoscape.NodeSingular) => methods.some((method) => JavaGraph.classOf(method).same(superclass));
+        const implementingSuperclasses = JavaGraph.superclasses(targetNode).filter(implementsOneOf);
+        for (const superclass of implementingSuperclasses) {
+            const superclassInterfaceId = this.interfaceId(superclass);
+            changeSet.addedNodes.push(this.interfaceNode(superclassInterfaceId, superclass.parent().first().id()));
+            changeSet.addedEdges.push(this.specializesEdge(superclass.id(), superclassInterfaceId));
+            const implementedHere = methods.filter((method) => JavaGraph.classOf(method).same(superclass));
+            implementedHere.forEach((method) => this.declareInheritedMethod(cy, changeSet, method, superclassInterfaceId, targetNode, newInterfaceId));
+        }
+
+        // Each new interface extends the one of the next superclass in the list, and the existing interfaces in between, as the classes do
+        const types = [targetNode, ...implementingSuperclasses];
+        types.forEach((type, i) => {
+            const interfaceId = i === 0 ? newInterfaceId : this.interfaceId(type);
+            const nextSuperclass = types[i + 1] ?? null;
+            if (nextSuperclass) {
+                changeSet.addedEdges.push(this.specializesEdge(interfaceId, this.interfaceId(nextSuperclass)));
+            }
+            this.extendInterfaces(changeSet, interfaceId, type, nextSuperclass);
+        });
+    }
+
+    /** Lets the new interface of a type extend the existing interfaces of interfacesToExtend */
+    private static extendInterfaces(changeSet: RefactoringChangeSet, interfaceId: string, type: cytoscape.NodeSingular, nextSuperclass: cytoscape.NodeSingular | null) {
+        this.interfacesToExtend(type, nextSuperclass).forEach((superInterface) => {
+            changeSet.addedEdges.push(this.specializesEdge(interfaceId, superInterface.id()));
+        });
+    }
+
+    private static interfaceId = (type: cytoscape.NodeSingular) => "I" + type.data("label");
+
+    /**
+     * Declares a method of a superclass in an interface. If it returns the class, the interface method returns the interface of the class,
+     * which the inherited method still implements (a subtype as return type is allowed). Parameter types stay the same,
+     * because a method with other parameter types would not implement it.
+     */
+    private static declareInheritedMethod(cy: cytoscape.Core, changeSet: RefactoringChangeSet, method: cytoscape.NodeSingular, interfaceId: string, targetNode: cytoscape.NodeSingular, newInterfaceId: string) {
+        const newMethodId = interfaceId + method.id();
+        changeSet.addedNodes.push(this.interfaceMethodNode(newMethodId, method.data("label"), interfaceId));
+        const signatureEdges = method.outgoers().filter((edge) => edgeHasLabel(edge, "returns") || edgeHasLabel(edge, "parameterizes"));
+        signatureEdges.forEach((edge) => {
+            const returnsClass = edgeHasLabel(edge, "returns") && edge.target().same(targetNode);
+            const target = returnsClass ? newInterfaceId : edge.target().id();
+            const targetClass = returnsClass ? newInterfaceId : JavaGraph.classOf(edge.target()).id();
+            IRefactoringStrategy.addEdge(cy, changeSet, edge, newMethodId, interfaceId, target, targetClass);
+        });
+    }
+
+    private static interfaceNode = (id: string, parent: string): NodeData => ({
+        parent, id, label: id, name: id, labels: ["Type", "New"],
+        properties: { type: "interface", kind: "interface", simpleName: id, shortname: id, name: id },
+    });
+
+    private static interfaceMethodNode = (id: string, label: string, parent: string): NodeData => ({
+        parent, id, label, name: label, labels: ["Operation", "New"],
+        properties: { kind: "method", simpleName: label, name: "", shortname: "" },
+    });
+
+    private static specializesEdge = (source: string, target: string): EdgeData => ({
+        source, target, label: "specializes", labels: ["New"], interaction: "specializes", group: "edges",
+    });
+
     static apply(cy: cytoscape.Core, suggestion: ExtractInterfaceSuggestion): {changeSet: RefactoringChangeSet, interfaceId: string} {
         
         const targetNode = cy.getElementById(suggestion.targetClass) // target node is the class which we want an interface for
         targetNode.data("labels").push("Modified")
 
-        const newInterfaceId = "I" + targetNode.data("label")
+        const newInterfaceId = this.interfaceId(targetNode)
         
         const refactoringChangeSet: RefactoringChangeSet = {
             addedNodes: [], addedEdges: [], updatedNodes: [],
@@ -120,24 +242,8 @@ export class ExtractInterfaceTransformation {
             removeNodeIds: [], removeEdges: [],
         };
 
-        refactoringChangeSet.addedNodes.push({
-            parent: targetNode.parent().first().id(), 
-            id: newInterfaceId, 
-            label: newInterfaceId,  
-            name: newInterfaceId, 
-            labels: ["Type", "New"], 
-            properties: {
-                type: "interface",
-                kind: "interface",
-                simpleName: newInterfaceId,
-                shortname: newInterfaceId,
-                name: newInterfaceId
-            }})
-        refactoringChangeSet.addedEdges.push({
-            source: targetNode.id(), target: newInterfaceId, label: 'specializes', labels: ["New"],
-            interaction: "specializes",
-            group: "edges"
-        })
+        refactoringChangeSet.addedNodes.push(this.interfaceNode(newInterfaceId, targetNode.parent().first().id()))
+        refactoringChangeSet.addedEdges.push(this.specializesEdge(targetNode.id(), newInterfaceId))
         refactoringChangeSet.description = `Added interface ${newInterfaceId}`
         
         // Add original methods to interface
@@ -145,12 +251,7 @@ export class ExtractInterfaceTransformation {
         originalClassMethods.forEach((method) => 
             {
                 const newMethodId = newInterfaceId + method.id();
-                const label = method.data("label")
-                refactoringChangeSet.addedNodes.push({ parent: newInterfaceId, id: newMethodId, label: label,  name: label, labels: ["Operation", "New"], properties: {
-                    "kind": "method", "simpleName": label,
-                    name: "",
-                    shortname: ""
-                } })
+                refactoringChangeSet.addedNodes.push(this.interfaceMethodNode(newMethodId, method.data("label"), newInterfaceId))
                 
                 method.outgoers().filter((edge) => edgeHasLabel(edge, "returns") || edgeHasLabel(edge, "parameterizes")).forEach((edge) => {
                     if (edge.target().id() === targetNode.id()) {
@@ -166,31 +267,7 @@ export class ExtractInterfaceTransformation {
                 })
             });
 
-        // The interface extends the interfaces of the class, so that it can be passed where one of them is expected (such as super(owner) with a Figure parameter)
-        this.interfacesToExtend(targetNode).forEach((superInterface) => {
-            refactoringChangeSet.addedEdges.push({
-                source: newInterfaceId, target: superInterface.id(), label: 'specializes', labels: ["New"],
-                interaction: "specializes",
-                group: "edges"
-            })
-        })
-
-        // Inherited methods that clients may call on the interface are declared in it as well. The class inherits their implementation.
-        // The calls stay with the superclass, since the graph does not show on which object a method is called.
-        this.inheritedMethodsCalledByClients(targetNode).forEach((method) => {
-            const newMethodId = newInterfaceId + method.id();
-            const label = method.data("label")
-            refactoringChangeSet.addedNodes.push({ parent: newInterfaceId, id: newMethodId, label: label,  name: label, labels: ["Operation", "New"], properties: {
-                "kind": "method", "simpleName": label,
-                name: "",
-                shortname: ""
-            } })
-            method.outgoers().filter((edge) => edgeHasLabel(edge, "returns") || edgeHasLabel(edge, "parameterizes")).forEach((edge) => {
-                const target = edge.target().id() === targetNode.id() ? newInterfaceId : edge.target().id()
-                IRefactoringStrategy.addEdge(cy, refactoringChangeSet, edge, newMethodId, newInterfaceId, target, target === newInterfaceId ? newInterfaceId : JavaGraph.classOf(edge.target()).id())
-            })
-        })
-
+        this.addSupertypes(cy, refactoringChangeSet, targetNode, newInterfaceId)
 
         // Redirect incoming edges to interface
         targetNode.incomers().edges().forEach((edge) => {
@@ -200,7 +277,7 @@ export class ExtractInterfaceTransformation {
                 }
                 IRefactoringStrategy.addEdge(cy, refactoringChangeSet, edge, edge.source().id(), JavaGraph.classOf(edge.source()).id(), newInterfaceId, newInterfaceId)
                 refactoringChangeSet.updatedNodes.push({id: edge.source().id(), newLabel: "Modified"})
-                refactoringChangeSet.updatedNodes.push({id: edge.target().id(), newLabel: "Modified"})
+                // refactoringChangeSet.updatedNodes.push({id: edge.target().id(), newLabel: "Modified"})
                 refactoringChangeSet.removeEdgeIds.push(edge.id());
                 IRefactoringStrategy.removeEdge(refactoringChangeSet, edge)
             }

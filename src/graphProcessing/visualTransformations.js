@@ -247,7 +247,7 @@ export const applyRefactoringChangeSet = (graphToUpdate, changeSet, stateOrigina
             }
 
             setParentModified(cynew.getElementById(n.source))
-            setParentModified(cynew.getElementById(n.target))
+            // setParentModified(cynew.getElementById(n.target))
             cynew.add({
                 group: 'edges',
                 data: n,

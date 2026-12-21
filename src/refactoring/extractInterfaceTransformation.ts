@@ -275,6 +275,10 @@ export class ExtractInterfaceTransformation {
                 if (edgeHasLabel(edge, "typed") && edge.source().data("properties.kind") === "parameter") {
                     return;
                 }
+                
+                if (edgeHasLabel(edge, "returns") && nodeHasKind(edge.source(), "constructor")) {
+                    return; // A constructor always creates the class itself, so it cannot return the interface
+                }
                 IRefactoringStrategy.addEdge(cy, refactoringChangeSet, edge, edge.source().id(), JavaGraph.classOf(edge.source()).id(), newInterfaceId, newInterfaceId)
                 refactoringChangeSet.updatedNodes.push({id: edge.source().id(), newLabel: "Modified"})
                 // refactoringChangeSet.updatedNodes.push({id: edge.target().id(), newLabel: "Modified"})

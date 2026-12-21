@@ -2,7 +2,8 @@ import cytoscape from "cytoscape";
 import { RefactorSuggestion } from "./refactorEngine";
 import { NodeData, EdgeData, composedEdgesMap, edgeIsComposed, composedInteractions } from "../graphPreProcessing/graphPreprocessor";
 // @ts-ignore
-import { nodeHasLabel, edgeHasLabel } from '../utilities/utils.js';
+import { edgeHasLabel } from '../utilities/utils.js';
+import { JavaGraph } from "../utilities/javaGraph";
 
 export interface RefactoringChangeSet {
     addedNodes: NodeData[];
@@ -38,11 +39,10 @@ export abstract class IRefactoringStrategy<T extends RefactorSuggestion> {
         })
 
         // Remove composed edge if possible
-        const classOf = (node: cytoscape.NodeSingular) => nodeHasLabel(node, "Type") ? node : node.parent().first()
-        const sourceClass = classOf(egde.source())
-        const targetClass = classOf(egde.target())
+        const sourceClass = JavaGraph.classOf(egde.source())
+        const targetClass = JavaGraph.classOf(egde.target())
         const removedEdgesIds = new Set(changeSet.removeEdges.map((e) => e.id))
-        const interactionStillExists = sourceClass.children().outgoers().edges().filter((e) => !removedEdgesIds.has(e.id()) && edgeHasLabel(e, egde.data("interaction")) && classOf(e.target()).id() === targetClass.id()).length > 0
+        const interactionStillExists = sourceClass.children().outgoers().edges().filter((e) => !removedEdgesIds.has(e.id()) && edgeHasLabel(e, egde.data("interaction")) && JavaGraph.classOf(e.target()).id() === targetClass.id()).length > 0
         if (!interactionStillExists) {
             const composedEdge = sourceClass.outgoers().edges().filter((e) => edgeHasLabel(e,composedEdgesMap[egde.data("interaction")]) && e.target().id() === targetClass.id()).edges().first();
             if (composedEdge.length === 0) {return 0;}

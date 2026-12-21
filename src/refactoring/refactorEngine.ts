@@ -2,6 +2,8 @@ import cytoscape from 'cytoscape';
 // @ts-ignore
 import { nodeHasLabel, edgeHasLabel, nodeHasKind } from '../utilities/utils.js';
 import { MoveMethodDetector, MoveMethodSuggestion } from './moveMethodDetector.js';
+import { ExtractInterfaceTransformation } from './extractInterfaceTransformation.js';
+import { JavaGraph } from '../utilities/javaGraph.js';
 
 export type RefactorSuggestion =
     | ExtractInterfaceSuggestion
@@ -110,11 +112,12 @@ export class RefactorEngine {
      * An interface cannot replace the dependency on a class if another class in the scc
      * - uses its fields, since an interface has no instance fields
      * - is nested in it or encloses it, since nested classes share private members and an implicit reference to the outer object
+     * It also cannot if a client may use a superclass of it as the type of a reference to it, since an interface cannot extend a class
      */
     private interfaceCanReplaceClass(targetClass: cytoscape.NodeSingular, scc: string[]): boolean {
         const fieldUsers: string[] = targetClass.data("properties.fieldUsers") ?? [];
-        const isNestedIn = (inner: string, outer: string) => inner.startsWith(outer + "$");
-        return !scc.some((id) => fieldUsers.includes(id) && (isNestedIn(id, targetClass.id()) || isNestedIn(targetClass.id(), id)));
+        return !scc.some((id) => fieldUsers.includes(id) && (JavaGraph.isNestedIn(id, targetClass.id()) || JavaGraph.isNestedIn(targetClass.id(), id)))
+            && ExtractInterfaceTransformation.supertypesAllowInterface(targetClass);
     }
 
     private extractInterface(scc: string[]) {

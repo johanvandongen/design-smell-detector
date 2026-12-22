@@ -85,11 +85,36 @@ export class ExtractInterfaceTransformation {
         if (!invokedByClient.contains(method)) {
             return false;
         }
-        const text = JavaGraph.sourceText(client);
-        const calls = [...text.matchAll(new RegExp(`\\.${method.data("properties.simpleName")}\\(`, "g"))];
+        return this.receiversOfCalls(JavaGraph.sourceText(client), method).onOther;
+    }
+
+    /** Whether a source text calls a method on this or super, and whether it calls it on another object */
+    private static receiversOfCalls(text: string, method: cytoscape.NodeSingular): { onThis: boolean, onOther: boolean } {
+        // simpleName includes the parameter types: insertPointAt(java.awt.Point,int)
+        const name = String(method.data("properties.simpleName")).split("(")[0].replace(/\$/g, "\\$");
+        const calls = [...text.matchAll(new RegExp(`\\.${name}\\(`, "g"))];
         const receiverIsThisOrSuper = (call: RegExpMatchArray) => /(^|[^\w$.])(this|super)$/.test(text.slice(0, call.index));
-        return calls.some((call) => !receiverIsThisOrSuper(call));
-        // return true;
+        const onThis = calls.some(receiverIsThisOrSuper);
+        const onOther = calls.some((call) => !receiverIsThisOrSuper(call));
+        return { onThis, onOther };
+    }
+
+    /**
+     * Whether a call to a method of the class goes to the interface after the refactoring, and whether it stays on the class.
+     * A call on this or super in the class itself or in a subclass stays on the class, since this has the type of the class.
+     * Other calls go to the interface. If the source text shows no call (a method reference), the call goes to the interface.
+     */
+    private static callTargets(edge: cytoscape.EdgeSingular, targetNode: cytoscape.NodeSingular): { toInterface: boolean, toClass: boolean } {
+        const callerClass = JavaGraph.classOf(edge.source());
+        const callerIsClassOrSubclass = callerClass.same(targetNode) || JavaGraph.superclasses(callerClass).some((s) => s.same(targetNode));
+        if (!callerIsClassOrSubclass) {
+            return { toInterface: true, toClass: false };
+        }
+        const receivers = this.receiversOfCalls(edge.source().data("properties.sourceText") ?? "", edge.target());
+        if (!receivers.onThis && !receivers.onOther) {
+            return { toInterface: true, toClass: false };
+        }
+        return { toInterface: receivers.onOther, toClass: receivers.onThis };
     }
 
     /**
@@ -262,8 +287,13 @@ export class ExtractInterfaceTransformation {
                     }
                 })
                 method.incomers().filter((edge) => edgeHasLabel(edge, "invokes")).forEach((edge) => {
-                    IRefactoringStrategy.addEdge(cy, refactoringChangeSet, edge, edge.source().id(), JavaGraph.classOf(edge.source()).id(), newMethodId, newInterfaceId)
-                    IRefactoringStrategy.removeEdge(refactoringChangeSet, edge)
+                    const targets = this.callTargets(edge, targetNode)
+                    if (targets.toInterface) {
+                        IRefactoringStrategy.addEdge(cy, refactoringChangeSet, edge, edge.source().id(), JavaGraph.classOf(edge.source()).id(), newMethodId, newInterfaceId)
+                    }
+                    if (!targets.toClass) {
+                        IRefactoringStrategy.removeEdge(refactoringChangeSet, edge)
+                    }
                 })
             });
 

@@ -18,7 +18,7 @@ export abstract class NodeToggler {
     toggleNodesOff() {
         if (this.toggleStrategy === "remove") {
             const nodes = this.getAllNodes();
-            const edges = nodes.connectedEdges(); // returns none atm (was populated when this function was called in setHideMethods now those edges are stored in hiddenEdges)
+            const edges = nodes.connectedEdges().remove(); // returns none atm (was populated when this function was called in setHideMethods now those edges are stored in hiddenEdges)
             this.removedEdges = this.removedEdges.union(edges);
 
             Object.keys(this.methods).forEach((key) => this.methods[key].remove())

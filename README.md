@@ -1,75 +1,30 @@
-# ClassViz
+# ClassViz Extended
 
+## Running the tool
 
-## Quick start
+### Requirements
+- [Node.js](https://nodejs.org/) version 20.19 or newer, or 22.12 or newer (the current LTS version works). npm is installed together with Node.js.
+- Git, or download the repository as a ZIP via *Code → Download ZIP*.
 
-1. *Clone the repository*
+Check your version with:
 
-   ```bash
-   git clone https://github.com/johanvandongen/design-smell-detector.git
-   cd design-smell-detector
-   ```
+```bash
+node --version
+```
 
-2. *Start a local server*:
+### Install and start
 
-   ```bash
-   # from the repository root
-   'npm run dev'
-   ```
+```bash
+git clone https://github.com/johanvandongen/design-smell-detector.git # or download ZIP
+cd design-smell-detector
+npm install      # only needed the first time
+npm run dev
+```
 
-   Vite will host it at:
-   [http://localhost:5173/](http://localhost:5173/)
+Open http://localhost:5173/ in your browser. Stop the server with `Ctrl+C`.
 
-3. *Open the application* by visiting `http://localhost:5173/` in your browser. You can then either:
+### Loading a graph
+Click **Upload JSON** in the top menu and select a graph file (`.json`).
 
-   * Click *Upload JSON* and select your graph file, or
-   * Place your `.json` file in the `data/` directory and open:
-
-     ```
-     http://localhost:5173/?p=<filename-without-extension>
-     ```
-
-     On load, the application fetches
-     `data/<filename>.json`.
-
-4. *Use the interface*. The sidebar allows you to change layouts, colour modes, visibility, highlighting, traces, and more.
-   Right-click dims elements; single-click selects and opens the info panel.
-
-5. *Export your diagram* using:
-
-   * *Download as SVG*, or
-   * *Open SVG in new tab*
-
-## Running with Docker
-
-A `Dockerfile` is included for containerised deployment. It uses `nginx:alpine` and copies the entire project into `/usr/share/nginx/html`, serving the app on port 80.
-
-1. *Build the image*:
-
-   ```bash
-   docker build -t classviz .
-   ```
-
-2. *Run the container*, mapping port 80 to your host:
-
-   ```bash
-   docker run --rm -p 8080:80 classviz
-   ```
-
-   Now visit:
-   [http://localhost:8080/](http://localhost:8080/)
-
-   Optionally, you may want to mount your local `data/` directory into the container (untested):
-
-   ```bash
-   docker run --rm -p 8080:80 \
-     -v $(pwd)/data:/usr/share/nginx/html/data \
-     classviz
-   ```
-
-3. *Rebuild when needed*; any code or data changes require rebuilding the image:
-
-   ```bash
-   docker build -t classviz .
-   ```
-
+### Settings
+The **Settings** button next to the info icon controls whether the refactoring suggestions and their scores are shown. The browser remembers these settings.

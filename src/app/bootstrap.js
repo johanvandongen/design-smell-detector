@@ -10,6 +10,7 @@ import { createUiAdapter } from './uiAdapter.js';
 import { tap } from '../composing.js';
 import { DEFAULT_COLOR_MAP, DEFAULT_COLOR_ORDER } from './constants.js';
 import { SCCInspectionController } from './sccInspectionController.ts'
+import { bindDisplaySettings } from './displaySettings.js';
 
 const pipeAsync = (...fns) => async (x) => {
 	let value = x;
@@ -159,6 +160,7 @@ export function bootstrapApp() {
         cytoscape.warnings(false);
 		actions.bindWindowShortcuts();
 		bindStaticControls();
+		bindDisplaySettings(ui);
 		ui.bindTabs("#general-traces");
         ui.bindTabs("#baseline-preview");
 

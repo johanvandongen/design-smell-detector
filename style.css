@@ -506,7 +506,30 @@ ul.tabs {
     color: #2e7d32;
     white-space: nowrap;
 }
+
+/* Display settings (see src/app/displaySettings.js) */
+body.hide-refactoring-scores .refactoring-score,
+body.hide-refactorings #menu-refactor {
+    display: none;
+}
+body:not(.hide-refactorings) #menu-refactor-hidden {
+    display: none;
+}
 /** END refactoring list */
+
+/** START settings modal */
+.settings-dialog {
+    width: min(400px, calc(100vw - 32px));
+}
+
+.setting-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+    cursor: pointer;
+}
+/** END settings modal */
 
 /*
 * START info model styles

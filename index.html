@@ -69,6 +69,9 @@
         <button title="About this visualization" id="tool-info-button" class="toolbutton">
             <img class="icon icon-download" src="img/info.svg" alt="" />
         </button>
+        <button title="Settings" id="settings-button" class="toolbutton">
+            <img class="icon icon-download" src="img/settings.svg" alt="" />
+        </button>
     </div>
     <h1 id="filename">Software Visualization</h1>
   </div>
@@ -328,6 +331,27 @@
         </div>
     </dialog>
 
+  <!-- Settings modal -->
+    <dialog id="settings-dialog" class="tool-info-dialog settings-dialog">
+        <div class="info-modal-header">
+            <h2>Settings</h2>
+            <button id="settings-close" class="info-close-button" title="Close">
+                &times;
+            </button>
+        </div>
+
+        <div class="info-modal-content">
+            <label class="setting-option" for="setting-show-refactorings">
+                <input type="checkbox" id="setting-show-refactorings" />
+                Show refactoring suggestions
+            </label>
+            <label class="setting-option" for="setting-show-scores">
+                <input type="checkbox" id="setting-show-scores" />
+                Show refactoring scores
+            </label>
+        </div>
+    </dialog>
+
   <div id="main-container">
       <div id="sidebar">
         <div class="notice">
@@ -354,6 +378,10 @@
           </div>
           <div class="menu" id="menu-refactor">
             <h2>Refactoring Opportunities</h2>
+          </div>
+          <div class="menu" id="menu-refactor-hidden">
+            <h2>Refactoring Opportunities</h2>
+            <p>Refactoring suggestions are hidden.</p>
           </div>
 
           <div class="tab-bar" id="baseline-preview">

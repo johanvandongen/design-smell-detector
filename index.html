@@ -47,6 +47,15 @@
 <body>
   <div class="titlebar">
       <div id="toolbar">
+          <label for="select-sample-project">
+              <!-- Select sample project -->
+              <select class="dd" id="select-sample-project">
+                  <option selected value="None">Select sample project</option>
+                  <option value="JPacman">JPacman</option>
+                  <option value="JHotdraw-5.1">JHotdraw</option>
+                  <option value="instantiation">instantiation</option>
+              </select>
+          </label>
           <button title="Upload JSON" id="btn-upload" class="toolbutton">
               <img class="icon icon-download" src="img/upload.png" alt="upload" />
           <input type="file" id="file-selector" accept=".json" />
@@ -57,9 +66,267 @@
         <button title="Open SVG in new tab" id="btn-popup" class="toolbutton">
             <img class="icon icon-download" src="img/open-new.png" alt="popout" />
         </button>
+        <button title="About this visualization" id="tool-info-button" class="toolbutton">
+            <img class="icon icon-download" src="img/info.svg" alt="" />
+        </button>
     </div>
     <h1 id="filename">Software Visualization</h1>
   </div>
+
+  <!-- Information modal -->
+    <dialog id="tool-info-dialog" class="tool-info-dialog">
+        <div class="info-modal-header">
+            <h2>Understanding the visualization</h2>
+            <button id="tool-info-close" class="info-close-button" title="Close">
+                &times;
+            </button>
+        </div>
+
+        <div class="info-modal-content">
+            <p>
+                This tool visualizes dependencies between classes in a Java codebase
+                and identifies cyclic dependencies. The following sections explain
+                how cycles are detected and how to interpret the different
+                dependency types.
+            </p>
+
+            <section>
+                <h3>1. Detecting cyclic dependencies</h3>
+
+                <p>
+                    The tool uses <strong>Strongly Connected Components (SCCs)</strong>
+                    to identify groups of classes that form cyclic dependencies.
+                </p>
+
+                <p>
+                    A strongly connected component is a maximal group of nodes in
+                    which <strong>every node can reach every other node</strong>
+                    by following directed edges.
+                </p>
+
+                <div class="info-example">
+                    <strong>Example: A strongly connected component</strong>
+                    <img src="img/scc_example.webp"/>
+                    <p>
+                        A can reach B, B can reach C, and C can reach A.
+                        Therefore, all three nodes belong to the same SCC.
+                    </p>
+                </div>
+
+                <p>
+                    An SCC can contain multiple cycles, not just one. For example,
+                    a group of classes may contain several different paths that
+                    eventually lead back to their starting point.
+                </p>
+
+                <p>
+                    <strong>Important:</strong> An SCC represents the entire
+                    interconnected group, not each individual cycle. A single
+                    SCC can therefore contain several overlapping cycles.
+                </p>
+            </section>
+
+            <section>
+                <h3>2. Understanding dependency types</h3>
+
+                <p>
+                    The visualization uses different types of edges to represent
+                    relationships between classes. Some edges represent dependencies
+                    directly detected in the source code, while others are derived
+                    by combining these dependencies to provide a clearer overview
+                    at the class level.
+                </p>
+
+                <h4>Direct dependencies</h4>
+
+                <p>
+                    Direct dependencies represent relationships detected at the
+                    method or field level in the Java source code. These edges
+                    describe how individual parts of a class depend on other classes.
+                </p>
+                <p>These are</p>
+                <ul>
+                    <li>Paramerizes</li>
+                    <li>Typed</li>
+                    <li>Returns</li>
+                    <li>Invokes</li>
+                    <li>Instantiates</li>
+                    <li>Specializes</li>
+                    <li>Implements</li>
+                </ul>
+
+                <h4>Composed class-level dependencies</h4>
+
+                <p>
+                    When multiple methods or fields in a class depend on another
+                    class, displaying every individual dependency can make the
+                    visualization cluttered.
+                    To address this, the tool combines certain method-level
+                    dependencies into higher-level class-level relationships.
+                    These composed edges provide a more concise overview of
+                    dependencies between classes.
+                </p>
+
+                <p>
+                    Composed edges are derived from the direct dependencies.
+                    They are not additionally detected in the source code.
+                </p>
+
+                <p>These are</p>
+                <ul>
+                    <li>Accepts (composed from paramerizes edges)</li>
+                    <li>Holds (composed from typed edges)</li>
+                    <li>Produces (composed from returns edges)</li>
+                    <li>Calls (composed from invokes edges)</li>
+                    <li>Constructs (composed from instantiates edges)</li>
+                </ul>
+
+                <!-- <h4>Structural dependencies</h4>
+
+                <p>
+                    In addition to ordinary dependencies, the visualization
+                    represents relationships involving inheritance and interfaces.
+                </p> -->
+
+                <h4>CD-smell edges</h4>
+
+                <p>
+                    CD-smell edges are special analytical edges added by the tool
+                    to make strongly connected components easier to identify
+                    visually.
+                </p>
+
+                <p>
+                    Once an SCC has been detected, the tool adds CD-smell edges
+                    between the nodes belonging to that component. These edges
+                    highlight the relationship between classes that participate
+                    in the same cyclic dependency.
+                </p>
+
+                <p>
+                    Unlike the other edges, CD-smell edges do not represent
+                    dependencies found in the Java source code. They are
+                    visualization aids derived from the SCC analysis.
+                </p>
+            </section>
+
+            <section>
+                <h3>3. Dependency type examples</h3>
+                <div class="dependency-explanation">
+                    <h4>Instantiates (Constructs)</h4>
+                    <p>A method creates an instance of another class.</p>
+                    <pre><code>class A {
+    void create() {
+        B item = new B();
+    }
+}</code></pre>
+<p>The direct <code>instantiates</code> dependency is represented at the class level as <code>A constructs B</code>.</p>
+                </div>
+
+                <div class="dependency-explanation">
+                    <h4>Typed (Holds)</h4>
+                    <p>A field or variable is declared with another class as its type.</p>
+                    <pre><code>class A {
+    private B item;
+}</code></pre>
+<p>The direct <code>typed</code> dependency is represented at the class level as <code>A holds B</code>.</p>
+                </div>
+
+                <div class="dependency-explanation">
+                    <h4>Parameterizes (Accepts)</h4>
+                    <p>A method accepts another class as a parameter.</p>
+                    <pre><code>class A {
+    void process(B item) {
+        // ...
+    }
+}</code></pre>
+<p>The direct <code>parameterizes</code> dependency is represented at the class level as <code>A accepts B</code>.</p>
+                </div>
+
+                <div class="dependency-explanation">
+                    <h4>Returns (Produces)</h4>
+                    <p>A method declares another class as its return type.</p>
+                    <pre><code>class A {
+    B create() {
+        return new B();
+    }
+}</code></pre>
+<p>The direct <code>returns</code> dependency is represented at the class level as <code>A produces B</code>.</p>
+                </div>
+                    <div class="dependency-explanation">
+                    <h4>Invokes (Constructs)</h4>
+                    <p>A method invokes a method belonging to another class.</p>
+                    <pre><code>class A {
+    void process(B item) {
+        item.execute();
+    }
+}</code></pre>
+            <p>The direct <code>invokes</code> dependency is represented at the class level as <code>A calls B</code>.</p>
+                </div>
+
+                <div class="dependency-explanation">
+                    <h4>Implements</h4>
+                    <p>A class implements an interface.</p>
+                    <pre><code>class A implements B {
+}</code></pre>
+                </div>
+
+                <div class="dependency-explanation">
+                    <h4>Specializes</h4>
+                    <p>A class extends another class through inheritance.</p>
+                    <pre><code>class A extends B {
+}</code></pre>
+                </div>
+
+                <h4>Multiple dependencies example</h4>
+                <div class="info-example">
+                    <strong>Example</strong>
+                    <pre><code>class A {
+    private B item;
+
+    void process(B other) {
+        other.execute();
+    }
+
+    B create() {
+        return new B();
+    }
+}</code></pre>
+
+                    <p>Class A has several dependencies on B:</p>
+                    <ul>
+                        <li>Holds B</li>
+                        <li>Accepts B</li>
+                        <li>Calls B</li>
+                        <li>Produces B</li>
+                        <li>Constructs B</li>
+                    </ul>
+
+                    <div class="class-dependency-example">
+                        <strong>A → B</strong>
+                        <span>Holds · Accepts · Calls · Produces · Constructs</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- <section>
+                <h3>4. Interpreting the visualization</h3>
+
+                <ul>
+                    <li><strong>Nodes</strong> represent classes.</li>
+                    <li><strong>Directed edges</strong> represent dependencies between classes.</li>
+                    <li><strong>Edge labels</strong> indicate the type of dependency.</li>
+                    <li><strong>Highlighted classes</strong> belong to a strongly connected component and participate in a cyclic dependency.</li>
+                </ul>
+
+                <p>
+                    By inspecting an SCC, you can explore the individual
+                    dependencies contributing to the cycle and investigate
+                    possible refactorings.
+                </p>
+            </section> -->
+        </div>
+    </dialog>
 
   <div id="main-container">
       <div id="sidebar">
@@ -67,7 +334,7 @@
           <strong>Tip:</strong> try (right-)clicking on nodes and edges! Watch a
           screencast <a href="screencast.mp4" target="_blank">here</a>!
         </div>
-        <div class="tab-bar">
+        <div class="tab-bar" id="general-traces">
           <ul class="tabs">
             <li>
               <a class="tabs tablink active" data-tab="tab-general">
@@ -81,7 +348,66 @@
           </ul>
         </div>
         <div class="sidebar-tab" id="tab-general">
-          <div class="menu" id="menu-layout">
+
+          <div class="menu" id="menu-cycles">
+            <h2>Cyclic Dependencies</h2>
+          </div>
+          <div class="menu" id="menu-refactor">
+            <h2>Refactoring Opportunities</h2>
+          </div>
+
+          <div class="tab-bar" id="baseline-preview">
+          <ul class="tabs">
+            <li>
+              <a class="tabs tablink active" data-tab="tab-baseline">
+                Baseline
+              </a>
+            </li>
+            <li>
+              <a class="tabs tablink" data-tab="tab-preview">
+                Preview
+              </a>
+          </ul>
+        </div>
+          <div id="tab-baseline">
+            <div class="menu menu-scope"></div>
+            <h2>Edges baseline</h2>
+            <table style="width: 100%; text-align: left" class="reltab">
+              <thead>
+                <th>Edge Type</th>
+                <th>└</th>
+                <th>╰</th>
+                <th>Action</th>
+              </thead>
+              <!-- relationship types here will be loaded from dataset -->
+            </table>
+          </div>
+          <div id="tab-preview" style="display: none">
+            <div class="menu menu-scope"></div>
+            <h2>Edges preview</h2>
+            <table style="width: 100%; text-align: left" class="reltab">
+              <thead>
+                <th>Edge Type</th>
+                <th>└</th>
+                <th>╰</th>
+                <th>Action</th>
+              </thead>
+              <!-- relationship types here will be loaded from dataset -->
+            </table>
+          </div>
+    
+    
+        </div>
+        <div class="sidebar-tab" id="tab-traces" style="display: none">
+          <div class="menu">
+            <h2>Traces highlight</h2>
+            <div id="selectfeature"></div>
+          </div>
+    
+        </div>
+        <!-- <div class="sidebar-tab" id="tab-bugs" style="display:none;"></div> -->
+         <div class="menu" id="menu-layout">
+            <div id="sidebar-content"></div>
             <h2>Graph</h2>
             <div>
               <h3>Layout algorithm</h3>
@@ -109,15 +435,7 @@
                 <button class="sidebar" id="collapseEdges">Collapse Edges</button>
             </div> -->
           </div>
-
-          <div class="menu" id="menu-cycles">
-            <h2>Cyclic Dependencies</h2>
-          </div>
-          <div class="menu" id="menu-refactor">
-            <h2>Refactoring Opportunities</h2>
-          </div>
-    
-          <div class="menu" id="menu-nodes">
+         <div class="menu" id="menu-nodes">
             <h2>Nodes</h2>
             <div>
               <button class="sidebar" id="btn-hideClasses">Hide classes</button>
@@ -153,44 +471,17 @@
             </div>
     
           </div>
-    
-          <div class="menu" id="menu-edges">
-            <h2>Edges</h2>
-            <table style="width: 100%; text-align: left" id="reltab">
-              <thead>
-                <th>Edge Type</th>
-                <th>└</th>
-                <th>╰</th>
-                <th>Action</th>
-              </thead>
-              <!-- relationship types here will be loaded from dataset -->
-            </table>
-            <table style="width: 100%; text-align: left" id="reltab2">
-              <thead>
-                <th>Edge Type</th>
-                <th>└</th>
-                <th>╰</th>
-                <th>Action</th>
-              </thead>
-              <!-- relationship types here will be loaded from dataset -->
-            </table>
-          </div>
-    
-    
-        </div>
-        <div class="sidebar-tab" id="tab-traces" style="display: none">
-          <div class="menu">
-            <h2>Traces highlight</h2>
-            <div id="selectfeature"></div>
-          </div>
-    
-        </div>
-        <!-- <div class="sidebar-tab" id="tab-bugs" style="display:none;"></div> -->
       </div>
       
         <div id="graph-container">
-            <div id="cy"></div>
-            <div id="cypreview"></div>
+            <div id="baseline">
+                <div id="cycle-description" class="description"></div>
+                <div id="cy-baseline"></div>
+            </div>
+            <div id="preview">
+                <div id="refactoring-description" class="description"></div>
+                <div id="cy-preview"></div>
+            </div>
         </div>
         <div id="tooltip"></div>
         <div id="infobox">

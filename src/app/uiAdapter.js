@@ -1,6 +1,8 @@
 import { $, $all, h, on, r, toJson, toText } from '../utilities/shorthands.js';
 
 export function createUiAdapter() {
+    const downSvg = `<svg width="800px" height="800px" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17 10.5L12.5 15L8 10.5" stroke="#121923" stroke-width="1.2"/></svg>`//h('img', {src: "../../img/chevron-down.svg", class: 'description-icon'})
+    const upSvg = `<svg width="800px" height="800px" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 14.5L12.5 10L17 14.5" stroke="#121923" stroke-width="1.2"/></svg>`
 	return {
 		$,
 		$all,
@@ -12,91 +14,99 @@ export function createUiAdapter() {
 		setFilename(text) {
 			$('#filename').textContent = text;
 		},
-		bindTabs() {
-			const tablinks = $all('.tablink');
+		bindTabs(tabBarId) {
+			const tablinks = $all(`${tabBarId} .tablink`);
 			on('click', tablinks, (event) => {
 				tablinks.forEach((t) => t.classList.remove('active'));
 				event.target.classList.add('active');
 				const selectedTab = event.target.getAttribute('data-tab');
-				$all('.sidebar-tab').forEach((t) => {
-					t.style.display = 'none';
-				});
+                tablinks.forEach((t) => $(`[id="${t.getAttribute('data-tab')}"]`).style.display = 'none')
 				$(`[id="${selectedTab}"]`).style.display = 'block';
 			});
 		},
-			renderRelationshipToggles(elementId, edgeLabels, handlers) {
-			r(elementId, [
-				h('thead', {}, [
-					h('tr', {}, [
-						h('th', {}, ['Edge Type']),
-						h('th', {}, ['└']),
-						h('th', {}, ['╰']),
-						h('th', {}, ['Action']),
-					]),
-				]),
-				...edgeLabels.map((edgeLabel) => h('tr', {}, [
-					h('td', {}, [
-						h('label', { for: edgeLabel }, [
-							h('input', {
-								type: 'checkbox',
-								id: edgeLabel,
-								name: 'showrels',
-								value: edgeLabel,
-								class: 'edgeLabels',
-							}, [], {
-								change: (event) => handlers.onToggleEdge(event.target),
-							}, (e) => {
-								e.checked = ['calls'].includes(edgeLabel);
-							}),
-							edgeLabel,
-						]),
-					]),
-					h('td', {}, [
-						h('input', {
-							type: 'radio',
-							id: `${edgeLabel}-ort`,
-							name: edgeLabel,
-							value: 'taxi',
-							title: 'Orthogonal',
-						}, [], {
-							change: (event) => handlers.onLineBend(event.target),
-						}),
-					]),
-					h('td', {}, [
-						h('input', {
-							type: 'radio',
-							id: `${edgeLabel}-bez`,
-							name: edgeLabel,
-							value: 'bezier',
-							title: 'Bezier',
-						}, [], {
-							change: (event) => handlers.onLineBend(event.target),
-						}, (e) => {
-							e.checked = true;
-						}),
-					]),
-					h('td', {}, [
-						h('button', {
-							class: 'sidebar',
-							id: `${edgeLabel}-lift`,
-							value: edgeLabel,
-							title: 'Lift edges',
-						}, ['⬆'], {
-							click: (event) => handlers.onLift(event.target.value),
-						}),
-						' ',
-						h('button', {
-							class: 'sidebar',
-							id: `${edgeLabel}-lower`,
-							value: edgeLabel,
-							title: 'Lower edges',
-						}, ['⬇'], {
-							click: (event) => handlers.onLower(event.target.value),
-						}),
-					]),
-				])),
-				]);
-			},
+			renderRelationshipToggles(elementId, edgeLabelsByCategory, handlers) {
+                const customCategoryOrder = ["direct", "composed", "other"]
+                const customSort = (a, b) => customCategoryOrder.indexOf(a) - customCategoryOrder.indexOf(b)
+                r(`${elementId} .reltab`, [
+                    h('thead', {}, [
+                        h('tr', {}, [
+                            h('th', {}, ['Edge Type']),
+                            h('th', {}, ['└']),
+                            h('th', {}, ['╰']),
+                            h('th', {}, ['Action']),
+                        ]),
+                    ]),
+                    ...Object.keys(edgeLabelsByCategory).sort(customSort).flatMap((category) => (
+                        [
+                            h('tr', {}, [h('b', {}, category + " edges")]),
+                            ...edgeLabelsByCategory[category].map((edgeLabel) => 
+                                h('tr', {}, [
+                                    h('td', {}, [
+                                        h('label', { for: edgeLabel }, [
+                                            h('input', {
+                                                type: 'checkbox',
+                                                id: edgeLabel,
+                                                name: 'showrels',
+                                                value: edgeLabel,
+                                                class: 'edgeLabels',
+                                            }, [], {
+                                                change: (event) => handlers.onToggleEdge(event.target),
+                                            }, (e) => {
+                                                e.checked = ['calls'].includes(edgeLabel);
+                                            }),
+                                            edgeLabel,
+                                        ]),
+                                    ]),
+                                    h('td', {}, [
+                                        h('input', {
+                                            type: 'radio',
+                                            id: `${edgeLabel}-ort`,
+                                            name: edgeLabel,
+                                            value: 'taxi',
+                                            title: 'Orthogonal',
+                                        }, [], {
+                                            change: (event) => handlers.onLineBend(event.target),
+                                        }),
+                                    ]),
+                                    h('td', {}, [
+                                        h('input', {
+                                            type: 'radio',
+                                            id: `${edgeLabel}-bez`,
+                                            name: edgeLabel,
+                                            value: 'bezier',
+                                            title: 'Bezier',
+                                        }, [], {
+                                            change: (event) => handlers.onLineBend(event.target),
+                                        }, (e) => {
+                                            e.checked = true;
+                                        }),
+                                    ]),
+                                    h('td', {}, [
+                                        h('button', {
+                                            class: 'sidebar',
+                                            id: `${edgeLabel}-lift`,
+                                            value: edgeLabel,
+                                            title: 'Lift edges',
+                                        }, ['⬆'], {
+                                            click: (event) => handlers.onLift(event.target.value),
+                                        }),
+                                        ' ',
+                                        h('button', {
+                                            class: 'sidebar',
+                                            id: `${edgeLabel}-lower`,
+                                            value: edgeLabel,
+                                            title: 'Lower edges',
+                                        }, ['⬇'], {
+                                            click: (event) => handlers.onLower(event.target.value),
+                                        }),
+                                    ]),
+                                ]),
+                            )
+                        ]
+                    ))
+                    ]
+                )
+            },
 			renderColoringModes(modes) {
 				r('#coloring-options', modes.map((mode, idx) => h('div', {}, [
 					h('label', { for: `coloring-${mode.id}`, class: 'coloringlabel' }, [
@@ -113,30 +123,175 @@ export function createUiAdapter() {
 					]),
 				])));
 			},
-            listCyclicDependencies(cycles) {
+            listCyclicDependencies(cycles, handler) {
                 r('#menu-cycles', [
                         h('h2', {}, ['Cyclic Dependencies']),
                         h('ul', {}, cycles.map((cycle, idx) => 
-                            h('li', {}, [
+                            h('li', {class: 'selectable-list-item'}, [
                                 h('h3', {}, `Cycle ${idx + 1}`),
                                 h('p', {}, `${cycle.join(' -> ')}`),
+                                h('button', {}, 'Inspect', {
+                                    click: (event) => {
+                                        const item = event.currentTarget.closest('li');
+                                        item.parentElement.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
+                                        item.classList.add('active')
+                                        handler(idx)
+                                    }
+                                })
                             ])
                         )),
                     ]);
             },
-            listRefactorings(refactorings, handler) {
+            listScopes(elementId, scopes, defaultSelected, handlers) {
+                let toggledNodesShown = false;
+                
+                const toggleNodesText = h('span', {}, "Show method and fields")
+                r(`${elementId} .menu-scope`, [
+                    h('h2', {}, ['Cycle Inspection Controls']),
+                    h('label', {}, [
+                        h('input', {
+                            type: 'checkbox',
+                            name: 'scope',
+                            value: true,
+                        }, [], {
+                            change: (event) => {
+                                toggledNodesShown = !toggledNodesShown;
+                                toggleNodesText.innerHTML = toggledNodesShown ? "Hide method and fields" : "Show method and fields"
+                                handlers.toggleNodes(event.target.checked)
+                            },
+                        }, (e) => {
+                            e.checked = false;
+                        }),
+                        toggleNodesText
+                    ]),
+                    h('p', {class: `scopes-text`}, 'Edge visibility scopes. Toggle edges that are inside/boundary/outside cycle.'),
+                    h('div', {class: 'edge-scopes'}, scopes.map((scope) => 
+                        h('label', {}, [
+                            h('input', {
+                                type: 'checkbox',
+                                name: 'scope',
+                                value: scope,
+                            }, [], {
+                                change: (event) => handlers.selectScope(event.target),
+                            }, (e) => {
+                                e.checked = defaultSelected.has(scope);
+                            }),
+                            scope,
+                        ]),
+                    )),
+                    h('button', {}, 'Focus zoom', {
+                        click: (event) => {
+                            handlers.zoom()
+                        }
+                    }),
+                    // h('button', {}, 'Exit CD inspection mode', {
+                    //     click: (event) => {
+                    //         document.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
+                    //         handlers.exit()
+                    //     }
+                    // }),
+                ])
+            },
+            removeScopes(elementId) {
+                r(`${elementId} .menu-scope`, [])
+            },
+            listRefactorings(refactorings, handlers, cycleIndex = null) {
+                if (refactorings === null) {
+                    r('#menu-refactor', [
+                        h('h2', {}, ['Refactoring Opportunities']),
+                        h('p', {}, 'No cycle selected. Select a cycle to generate refactoring opportunities.')
+                    ])
+                    return;
+                }
+                if (refactorings.length === 0) {
+                    r('#menu-refactor', [
+                        h('h2', {}, ['Refactoring Opportunities']),
+                        h('p', {}, 'No refactoring opportunities have been found' + (cycleIndex === null ? '.' : ` for cycle ${cycleIndex+1}.`))
+                    ])
+                    return;
+                }
+                const isRankedRefactoring = refactorings.length > 0 && Object.hasOwn(refactorings[0], 'score')
                 r('#menu-refactor', [
                     h('h2', {}, ['Refactoring Opportunities']),
-                    h('ul', {}, refactorings.map((refactoring, idx) => 
-                        h('li', {}, [
-                            h('h3', {}, `Option ${idx + 1}`),
-                            h('p', {}, `${refactoring.name} for ${refactoring.class}`),
+                    h('ul', {}, refactorings.map((refactoring, idx) => {
+                        const refactoringSuggestion = isRankedRefactoring ? refactoring.suggestion : refactoring
+                        const scoreElement = isRankedRefactoring ? [h('span', { class: 'refactoring-score' }, `${refactoring.score}/100`)] : []
+
+                        return h('li', { class: 'selectable-list-item' }, [
+                            h('div', { class: 'refactoring-header' }, [
+                                h('h3', {}, `Option ${idx + 1}`), ...scoreElement
+                            ]),
+                            h('p', {}, `${refactoringSuggestion.description}`),
                             h('button', {}, 'preview', {
-							click: (event) => handler(refactoring),
-						})
-                        ])
-                    )),
+                                click: (event) => {
+                                    const item = event.currentTarget.closest('li');
+                                    item.parentElement.querySelectorAll('#menu-refactor .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
+                                    item.classList.add('active');
+                                    handlers.preview(refactoringSuggestion);
+                                },
+                            }),
+                            h('button', {}, 'accept', {
+                                click: (event) => {
+                                    const item = event.currentTarget.closest('li');
+                                    item.parentElement.querySelectorAll('#menu-refactor .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
+                                    item.classList.add('active');
+                                    handlers.accept(refactoringSuggestion);
+                                },
+                            })
+                        ]);
+                    })),
+                ]);
+            },
+            renderCycleDescription(description) {
+                this.renderDescription(description, '#cycle-description', "Cycle description")
+            },
+            renderRefactorDescription(description) {
+                this.renderDescription(description, '#refactoring-description', 'Refactoring description')
+            },
+            renderDescription(description, elementId, title) {
+                let isOpen = true;
+
+                let content;
+                if (typeof description === 'string') {
+                    content = h('div', {class: 'description-content open'}, [
+                        h('h2', {}, title),
+                        ...description.split("\n").map((d) => h('p', {}, d))
+                    ]);
+                } else {
+                    content = h('div', {class: 'description-content open'}, [
+                        h('h2', {}, title),
+                        description.render()
+                    ]);
+                }
+
+                const button = h('button', 
+                    {
+                        class: 'description-toggle',
+                        'aria-expanded': 'false',
+                        title: 'Toggle refactoring description'
+                    }, 
+                    downSvg, 
+                    {
+                        click: () => {
+                            isOpen = !isOpen;
+
+                            content.classList.toggle('open', isOpen);
+                            button.innerHTML = isOpen ? upSvg : downSvg;
+                            button.setAttribute(
+                                'aria-expanded',
+                                String(isOpen)
+                            );
+                        }
+                    }
+                );
+                button.innerHTML = downSvg;
+
+                r(elementId, [
+                    h('div', { class: 'description-header' }, [
+                        button
+                    ]),
+                    content
                 ]);
             }
-        };
+        }
 	}

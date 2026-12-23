@@ -76,7 +76,8 @@ body {
 }
 
 .gutter {
-    background-color: #eee;
+    background-color: #8F8F8F;
+    /* background-color: #636363; */
     background-repeat: no-repeat;
     background-position: 50%;
     z-index: 1000;
@@ -262,6 +263,103 @@ ul.tabs {
   display: block;
 }
 
+/*
+* START refactoring description
+*/
+#preview {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+#cy-preview {
+    width: 100%;
+    height: 100%;
+}
+#baseline {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+#cy-baseline {
+    width: 100%;
+    height: 100%;
+}
+.description-icon {
+    width: 16px;
+    height: 16px;
+}
+/* Overlay */
+.description {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    z-index: 10;
+
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Full-width header */
+.description-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    min-height: 36px;
+    padding: 0 10px;
+
+    background: #f5f5f5;
+    border-radius: 6px;
+}
+
+/* Small toggle button */
+.description-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.description-toggle:hover {
+    background: #e5e5e5;
+}
+
+/* Expandable content */
+.description-content {
+    display: none;
+    padding: 10px 12px;
+
+    max-height: 250px;
+    overflow-y: auto;
+    box-sizing: border-box;
+    line-height: 1.5;
+    font-size: 14px;
+}
+.description-content h2 {
+    text-align: left;
+}
+
+.description-content.open {
+    display: block;
+}
+/*
+* END refactoring description
+*/
+
 #infobox {
   position: fixed;
   display: none;
@@ -363,3 +461,377 @@ ul.tabs {
   display: none;
   pointer-events: none;
 }
+
+.selectable-list-item {
+    border: 1px solid #ddd;
+    border-left: 4px solid transparent;
+    border-radius: 6px;
+    padding: 12px;
+    background-color: white;
+    transition: background-color 0.15s ease;
+}
+
+.selectable-list-item button {
+    margin-right: 4px;
+}
+
+.selectable-list-item.active {
+    background-color: #e8f5e9;
+    border-color: #a5d6a7;
+    border-left-color: #388e3c;
+}
+
+.edge-scopes {
+    display: flex;
+    flex-direction: column;
+}
+.scopes-text {
+    margin-top: 8px;
+}
+
+/** START refactoring list */
+.refactoring-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.refactoring-score {
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #e8f5e9;
+    color: #2e7d32;
+    white-space: nowrap;
+}
+/** END refactoring list */
+
+/*
+* START info model styles
+*/
+/* Information button */
+/* Modal */
+.tool-info-dialog {
+    width: min(850px, calc(100vw - 32px));
+    max-height: 85vh;
+    padding: 0;
+    align-self: center;
+    justify-self: center;
+
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+
+    color: #333;
+    background: white;
+}
+
+.tool-info-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+}
+
+/* Modal header */
+.info-modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 16px 24px;
+    background: white;
+    border-bottom: 1px solid #ddd;
+}
+
+.info-modal-header h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.info-close-button {
+    border: none;
+    background: transparent;
+    font-size: 28px;
+    color: #777;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.info-close-button:hover {
+    color: #222;
+}
+
+/* Scrollable content */
+.info-modal-content {
+    padding: 20px 28px 28px;
+    overflow-y: auto;
+    max-height: calc(85vh - 65px);
+    line-height: 1.6;
+}
+
+.info-modal-content section {
+    margin-top: 28px;
+}
+
+.info-modal-content h3 {
+    font-size: 18px;
+    margin: 0 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+.info-modal-content h4 {
+    font-size: 15px;
+    margin: 18px 0 6px;
+}
+
+.info-modal-content p {
+    margin: 8px 0;
+}
+
+.info-modal-content ul {
+    padding-left: 22px;
+}
+
+/* Code examples */
+.info-modal-content pre {
+    background: #f5f5f5;
+    border: 1px solid #e5e5e5;
+    border-radius: 6px;
+    padding: 12px 16px;
+    overflow-x: auto;
+    margin: 10px 0;
+}
+
+.info-modal-content pre code {
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Example containers */
+.info-example {
+    background: #f8f9fa;
+    border: 1px solid #e5e5e5;
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0;
+}
+
+.class-dependency-example {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px;
+    margin-top: 12px;
+    border-radius: 6px;
+    background: #e8f5e9;
+}
+
+.class-dependency-example strong {
+    font-size: 18px;
+}
+
+.class-dependency-example span {
+    font-size: 13px;
+    color: #555;
+}
+/*
+* END info model styles
+*/
+
+/*
+* START cycle refactoring description
+*/
+.refactoring-report {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    color: #333;
+    font-size: 13px;
+}
+
+/* Title */
+.report-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.report-eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #888;
+}
+
+.report-title h3 {
+    margin: 3px 0;
+    font-size: 17px;
+}
+
+.report-subtitle {
+    font-size: 12px;
+    color: #777;
+}
+
+/* Sections */
+.report-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.report-section h4 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* Cycle status */
+.cycle-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 6px;
+}
+
+.cycle-status.shifted {
+    background: #eaf2fb;
+    color: #245b91;
+}
+
+.cycle-status.remains {
+    background: #fff3e0;
+    color: #9a5b00;
+}
+
+.cycle-status.resolved {
+    background: #e8f5e9;
+    color: #287d3c;
+}
+.cycle-status.partially-resolved {
+    background: #e8f5e9;
+    color: #287d3c;
+}
+
+.status-icon {
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.cycle-status p {
+    margin: 3px 0 0;
+    color: #555;
+    line-height: 1.4;
+}
+
+/* Resulting cycle */
+.cycle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cycle-edge {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 12px;
+    background: #f5f6f7;
+    border-radius: 5px;
+}
+
+.cycle-edge strong {
+    white-space: nowrap;
+}
+
+.cycle-edge span {
+    text-align: right;
+    color: #666;
+    font-size: 11px;
+}
+
+/* Dependency changes */
+.change-group {
+    padding: 10px 12px;
+    border-radius: 6px;
+}
+
+.change-group.added {
+    background: #f0f8f1;
+}
+
+.change-group.removed {
+    background: #fff1f0;
+}
+
+.change-heading {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.added .change-heading {
+    color: #32834a;
+}
+
+.removed .change-heading {
+    color: #c44343;
+}
+
+.change-heading span {
+    font-size: 17px;
+}
+
+.change-group ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.change-group li {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    padding-left: 24px;
+}
+
+.change-group li span {
+    font-size: 11px;
+    color: #666;
+}
+
+.change-overflow {
+    margin: 4px 0 0;
+    padding-left: 24px;
+    font-size: 11px;
+    color: #777;
+}
+
+/* Technique-specific details */
+.technique-details {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #f5f6f7;
+    border-radius: 6px;
+    line-height: 1.5;
+}
+/*
+* END cycle refactoring description
+*/

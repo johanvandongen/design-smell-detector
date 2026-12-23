@@ -1,6 +1,6 @@
 import { hslString, roleStereotypeColors, whiten } from "../utilities/colors.js";
 import { $all } from "../utilities/shorthands.js";
-import { addScratch, counterToPercentage, cumulative, nodeHasLabel, isPureContainer, repeatMiddle, edgeHasLabel } from "../utilities/utils.js";
+import { addScratch, counterToPercentage, cumulative, nodeHasLabel, nodeHasKind, isPureContainer, repeatMiddle, edgeHasLabel } from "../utilities/utils.js";
 
 export const recolorContainers = function (pCy) {
 	const max_pkg_depth = Math.max(...pCy.nodes(isPureContainer).map((n) => n.ancestors().length));
@@ -19,16 +19,70 @@ export const recolorContainers = function (pCy) {
 export const cacheNodeStyles = function (pCy) {
 	pCy.nodes().forEach((n) => {
 		const style = n.style();
+        let borderColor = "grey"//style['border-color'];
+        let backgroundColor = style['background-color']
+        if (nodeHasLabel(n, "CD-smell")) {
+            borderColor = "red";
+        }
+        const previewStyle = getPreviewStyle(n);
+        if (previewStyle) {
+            backgroundColor = previewStyle
+        }
 		addScratch(n, 'style_default', {
 			'color': style['color'],
-			'border-color': style['border-color'],
-			'background-color': style['background-color'],
+			'border-color': borderColor,
+			'background-color': backgroundColor,
 			'background-fill': style['background-fill']
 		});
 	});
 }
 
+const getPreviewStyle = (n) => {
+    const colors = {
+        'New': ["#e8f5e9", "#81c784", "#66bb6a"],
+        'Modified': ["#fff3e0",	"#ffb74d", "#ffa726"],
+        'Removed': ["##ffebee",	"#e57373", "#ef5350"],
+    }
+    const colorIndex = nodeHasLabel(n, "Expanded") ? 0 : 1
+    if (nodeHasLabel(n, "New")) {
+        return colors['New'][colorIndex]
+    }
+    if (nodeHasLabel(n, "Modified")) {
+        return colors['Modified'][colorIndex]
+    }
+    if (nodeHasLabel(n, "Removed")) {
+        return colors['Removed'][colorIndex]
+    }
+    return null;
+}
+
+const decreaseLiftScratch = (pCy, label) => {
+    const scratchData = pCy.scratch('_lift')
+    if (scratchData && Object.hasOwn(scratchData, label)) {
+        if (scratchData[label] === 0) {
+            return;
+        }
+        scratchData[label] = scratchData[label] - 1
+        pCy.scratch('_lift', {...scratchData})
+    }
+}
+const increaseLiftScratch = (pCy, label) => {
+    const scratchData = pCy.scratch('_lift')
+    if (!scratchData) {
+        const d = {};
+        d[label] = 1;
+        pCy.scratch('_lift', d)
+    } else if (scratchData && Object.hasOwn(scratchData, label)) {
+        scratchData[label] = scratchData[label] + 1
+        pCy.scratch('_lift', {...scratchData})
+    } else {
+        scratchData[label] = 1;
+        pCy.scratch('_lift', {...scratchData})
+    }
+}
+
 export const liftEdges = function (pCy, label) {
+    increaseLiftScratch(pCy, label)
 	const edges = pCy
 		.edges((e) => edgeHasLabel(e, label))
 		.filter((e) => {
@@ -72,10 +126,11 @@ export const liftEdges = function (pCy, label) {
 }
 
 export const lowerEdges = function (pCy, label) {
-	const maxLevel = Math.max(...cy.edges(`[label="${label}"]`)
+    decreaseLiftScratch(pCy, label)
+	const maxLevel = Math.max(...pCy.edges(`[label="${label}"]`)
 		.map((e) => e.data('properties.level'))
 		.filter((l) => Number.isFinite(l)));
-	cy.edges(`[label="${label}"]`)
+	pCy.edges(`[label="${label}"]`)
 		.filter((e) => e.data('properties.level') === maxLevel)
 		.forEach((edge) => {
 			// console.log(edge.data('properties')['bundle'])
@@ -103,68 +158,12 @@ export const adjustEdgeWidths = function (pCy) {
 	});
 }
 
-export const setSmellStyles = function (pCy) {
-     pCy.nodes(n => nodeHasLabel(n, 'CD-smell')).forEach((n) => {
-        addScratch(n, 'style_default', {
-            'border-color': 'red',
-        })
-    })
-}
-
-export const setLayerStyles = function (pCy, layers, layer_colors) {
-
-	// console.log(layer_colors);
-	pCy.nodes(".Scope, .Type").forEach(n => {
-		if (Object.keys({ ...n.data("properties.layers") }).length > 0) {
-			const layer_percentages = counterToPercentage({ ...n.data("properties.layers") });
-			const style = {
-				'border-color': "grey",
-				// 'background-color': null,
-				'background-fill': 'linear-gradient',
-				'background-gradient-stop-positions': repeatMiddle(cumulative(layers.map(l => Math.floor(layer_percentages[l] * 100) || 0))).map(p => `${p}`).join(" "),
-			};
-			if (isPureContainer(n)) {
-				style['background-gradient-direction'] = "to-bottom-right";
-				style['background-gradient-stop-colors'] = layers.map(l => layer_colors[l]).map((c) => hslString(whiten(c, 0.8))).map(c => `${c} ${c}`).join(" ");
-			} else {
-				style['background-gradient-direction'] = "to-right";
-				style['background-gradient-stop-colors'] = layers.map(l => layer_colors[l]).map((c) => hslString(whiten(c, 0.5))).map(c => `${c} ${c}`).join(" ");
-			}
-			// console.log(cy.$(`[id="${n.id()}"]`).id(), style);
-			addScratch(n, 'style_layer', style);
-			// cy.$(`[id="${n.id()}"]`).style(style);
-		}
-	});
-	const structures = pCy.nodes(n => nodeHasLabel(n, 'Type'));
-	structures.forEach((clasz) => {
-		const methods = clasz.outgoers(e => edgeHasLabel(e, "encapsulates"))
-			.targets(n => nodeHasLabel(n, 'Operation'))
-			.map(m => ({ ...m.data(), color: layer_colors[m.data('properties.layer')] }));
-		methods.sort((a, b) => a.properties['simpleName'].localeCompare(b.properties['simpleName']));
-		methods.sort((a, b) => layers.indexOf(a.properties['layer']) - layers.indexOf(b.properties['layer']));
-
-		addScratch(clasz, 'methods', methods);
-	});
-}
-
-export const setRsStyles = function (pCy) {
-
-	const structures = pCy.nodes(n => nodeHasLabel(n, 'Type'));
-	structures.forEach((clasz) => {
-		if (clasz.data('properties.roleStereotype')) {
-			addScratch(clasz, 'style_rs', {
-				'border-color': hslString(roleStereotypeColors[clasz.data('properties.roleStereotype'	)] || roleStereotypeColors['-']),
-				'background-fill': "solid",
-				'background-color': hslString(whiten(roleStereotypeColors[clasz.data('properties.roleStereotype')] || roleStereotypeColors['-'], 0.75)),
-			});
-		}
-	});
-}
-
 export const removeExtraNodes = function (pCy) {
 	const extras = pCy.nodes(n => 
 		!nodeHasLabel(n, "Scope") && 
 		!nodeHasLabel(n, "Type") && 
+        !nodeHasLabel(n, "Operation") &&
+        !nodeHasKind(n, "field") &&
 		!nodeHasLabel(n, "Primitive"));
 	extras.remove();
 };
@@ -188,3 +187,99 @@ export const showNeighborhood = function (nodes) {
 		.removeClass("dimmed");
 };
 
+export const applyRefactoringChangeSet = (graphToUpdate, changeSet, stateOriginal) => {
+        const cynew = graphToUpdate
+
+        changeSet.addedNodes.forEach((n) => {
+            const node = cynew.add({
+                group: 'nodes',
+                data: n,
+            })
+            node.addClass(n.labels)
+        })
+        changeSet.addedNodes.forEach((n) => {
+            if (n.parent) {
+                cynew.getElementById(n.id).move({parent: n.parent});
+            }
+        })
+
+        const copyNodeFromHcy = (node) => {
+            const nodeFromHcy = stateOriginal.hcy.getElementById(node);
+            if (nodeFromHcy.empty()) {
+                console.log("Could not add edge with node ", node)
+                return;
+            }
+
+            const nodeData = nodeFromHcy.data();
+            const newNode = cynew.add({
+                group: 'nodes',
+                data: {...nodeData, labels: [...nodeData.labels, "Modified"]}
+            });
+            newNode.addClass(nodeData.labels)
+        }
+
+        const setParentModified = (node) => {
+            if (nodeHasLabel(node, "Type")) {
+                node.data("labels").push("Modified")
+                node.addClass("Modified")
+                return;
+            }
+
+            if (node.data("properties.kind") === undefined || !["method", "field", "constructor"].includes(node.data("properties.kind"))) {
+                return;
+            }
+            const parent = node.parent()
+            if (parent.data("labels")) {
+                parent.data("labels").push("Modified")
+                parent.addClass("Modified")
+            }
+        }
+        
+        changeSet.addedEdges.forEach((n) => {
+            if (cynew.getElementById(n.source).empty()) {copyNodeFromHcy(n.source)}
+            if (cynew.getElementById(n.target).empty()) {copyNodeFromHcy(n.target)}
+            
+            const edgeExists = cynew.getElementById(n.id).nonempty()
+            if (edgeExists) { return }
+            if (cynew.edges().filter((e) => e.source().id() === n.source && e.target().id() === n.target && e.data("interaction") === n.interaction).length > 0) {
+                console.log("Did not allow duplicate edge: ", n);
+                return;
+            }
+
+            setParentModified(cynew.getElementById(n.source))
+            // setParentModified(cynew.getElementById(n.target))
+            cynew.add({
+                group: 'edges',
+                data: n,
+            })
+        })
+
+        changeSet.updatedNodes.forEach((n) => {
+            let node = cynew.getElementById(n.id)
+            if (node.empty()) { return; }
+            const labels = node.data("labels");
+            if (labels && !labels.includes(n.newLabel)) {
+                node.data("labels", [...labels, n.newLabel]);
+            }
+        })
+
+        changeSet.removeEdgeIds.forEach((e) => {
+            cynew.getElementById(e).remove();
+        })
+        changeSet.removeEdges.forEach((e) => {
+            cynew.getElementById(e.id).remove();
+        })
+        changeSet.removeNodeIds.forEach((e) => {
+            cynew.getElementById(e).remove();
+        })
+        
+        cynew.$().forEach((ele) => {
+            if (ele.data("labels")) {
+                ele.data("labels").forEach((label) => {
+                    if (!ele.classes().includes(label) && label === "Type" || label === "New" || label === "Modified") {
+                        ele.addClass(label)
+                    }
+                })
+            }
+        })
+    }

@@ -35,7 +35,7 @@ export class GraphAbtractizer {
          * Helper: compose l1 and l2 such that each l1.target matches l2.source.
          * Multiplies 'weight' if present, aggregates them if source->target repeats.
          */
-        const compose = function (l1: RawEdgeData[], l2: RawEdgeData[], newlabel?: string) {
+        const compose = function (l1: RawEdgeData[], l2: RawEdgeData[], newlabel?: string, addTargetProperties: boolean = false) {
             if (!Array.isArray(l1) || !Array.isArray(l2)) return [];
 
             // Create a map from l2's source -> list of { target, label, weight }
@@ -45,7 +45,7 @@ export class GraphAbtractizer {
                 if (!mapping.has(source)) {
                     mapping.set(source, []);
                 }
-                mapping.get(source).push({ target, label, weight });
+                mapping.get(source).push({ target, label, weight, properties });
             }
 
             // We'll aggregate weights when multiple edges share the same source->target
@@ -56,16 +56,17 @@ export class GraphAbtractizer {
                 const weight1 = properties?.weight ?? 1;
                 const matches = mapping.get(t1);
                 if (matches) {
-                    for (const { target: t2, label: l2label, weight: w2 } of matches) {
+                    for (const { target: t2, label: l2label, weight: w2, properties: t2Properties } of matches) {
                         const newWeight = w2 * weight1;
                         const key = `${s1}-${t2}`; // Unique key for the final edge
 
                         if (!aggregatedEdges.has(key)) {
                             aggregatedEdges.set(key, {
+                                id: s1 + "-" + newlabel + "-" + t2,
                                 source: s1,
                                 target: t2,
                                 label: newlabel || `${label}-${l2label}`,
-                                properties: { weight: newWeight },
+                                properties: addTargetProperties ? {...t2Properties, weight: newWeight} : { weight: newWeight },
                             });
                         } else {
                             // If we already have the same source->target, just add to its weight
@@ -101,9 +102,20 @@ export class GraphAbtractizer {
         const accepts = compose(edges['encapsulates'] || [], compose(invert(edges['parameterizes'] || []), edges['typed'] || []), "accepts").filter(
             (edge) => edge.source !== edge.target
         );
-        const returns = compose(edges['encapsulates'] || [], edges['returns'] || [], "returns").filter(
+        const returns = compose(edges['encapsulates'] || [], edges['returns'] || [], "produces").filter(
             (edge) => edge.source !== edge.target
         );
+
+        /**
+         * Store on each class which other classes use its fields. The 'uses' edges themselves are not part of the abstract graph.
+         */
+        const usesField = (edges['uses'] || []).filter((edge) => nodes[edge.target]?.properties.kind === "field");
+        lift(edges['encapsulates'] || [], usesField, "usesFieldsOf").filter(
+            (edge) => edge.source !== edge.target && nodes[edge.target]
+        ).forEach(({ source, target }) => {
+            const properties = nodes[target].properties;
+            properties.fieldUsers = [...(properties.fieldUsers ?? []), source];
+        });
 
         /**
          * Identify top-level classes by analyzing "contains" edges
@@ -169,6 +181,10 @@ export class GraphAbtractizer {
             return path;
         }
 
+        const parameterizes = compose(invert(edges['parameterizes']) || [], edges['typed'] || [], "parameterizes", true).filter(
+		    (edge) => edge.source !== edge.target
+	    );
+
         /**
          * Identify top-level packages and remove them from "contains" if needed
          */
@@ -190,7 +206,7 @@ export class GraphAbtractizer {
         const packagesToRemove = topLevelPackages.flatMap((pkg) => pkg.slice(0, -1));
         // console.log('packagesToRemove', packagesToRemove);
 
-        let newContains = edges['encloses'];
+        let newContains = edges['encloses'] || [];
         if (topLevelPackages &&
             Array.isArray(topLevelPackages[0]) &&
             topLevelPackages[0].length > 1) {
@@ -243,7 +259,7 @@ export class GraphAbtractizer {
          * Build the "abstract" set of nodes (remove packages to remove)
          */
         const abstractNodes = filterNodesByIds(
-            filterNodesByLabels(nodes, ["Scope", "Type", "Problem", "Operation", "Category"]),
+            filterNodesByLabels(nodes, ["Scope", "Type", "Problem", "Operation", "Category", "Variable"]),
             packagesToRemove
         );
 
@@ -304,6 +320,12 @@ export class GraphAbtractizer {
             holds: holds || [],
             accepts: accepts || [],
             returns: returns || [],
+
+            invokes: edges['invokes'] || [],
+            rawReturns: edges['returns'] || [],
+            typed: edges['typed'] || [],
+            parameterizes: parameterizes || [],
+            instantiates: edges['instantiates'] || [],
 
             implements: edges['implements'] || [],
             succeeds: edges['succeeds'] || [],

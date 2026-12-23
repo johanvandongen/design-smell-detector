@@ -2,11 +2,14 @@ import { clearInfo, displayInfo } from '../uiControls/infoPanel.js';
 import { displayLegend } from '../uiControls/nodesPanel.js';
 import { fillFeatureDropdown } from '../uiControls/edgesPanel.js';
 import { highlight, relayout } from '../uiControls/graphPanel.js';
-import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood } from '../graphProcessing/visualTransformations.js';
+import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood, cacheNodeStyles } from '../graphProcessing/visualTransformations.js';
 import { ft_colors } from '../utilities/colors.js';
 import { arrayIntersection, getScratch, isPureContainer, nodeHasLabel } from '../utilities/utils.js';
 import { deriveColorLegendModel, deriveRelationshipLabels } from './pure.js';
 import { clone, identity, lens, not, over, pipe, tap } from '../composing.js';
+import { ExpansionLayout } from './expansionLayout.js';
+import { edgeCategories } from '../graphPreProcessing/graphPreprocessor.js';
+import { createCyAdapter } from './cyAdapter.js';
 
 const hiddenEdgesLens = lens(
 	(state) => state.hiddenEdges,
@@ -20,6 +23,7 @@ const isEmpty = (arr) => arr.length === 0;
 
 export function createActions({ state, ui }) {
 	const mutateState = (transform) => Object.assign(state, transform(state));
+    const expansionLayouter = new ExpansionLayout();
 
 	function colorNodes(event, pCy = state.cy) {
 		const ctx = { selectedColorMode: event.target.value, pCy, state };
@@ -57,46 +61,117 @@ export function createActions({ state, ui }) {
 		state.flip = !state.flip;
 	}
 
-	function setEdgeVisibility(checkbox, pCy=state.cy) {
-		if (!pCy) return;
-		const updateHiddenEdges = (hiddenEdges) => {
-			const next = clone(hiddenEdges || {});
-			if (!checkbox.checked) {
-				next[checkbox.value] = pCy.edges(`[label = "${checkbox.value}"]`);
-				next[checkbox.value].remove();
-				return next;
-			}
-			if (next[checkbox.value]) {
-				next[checkbox.value].restore();
-				next[checkbox.value] = null;
-			}
-			return next;
-		};
-		mutateState((s) => over(hiddenEdgesLens, updateHiddenEdges, s));
-	}
+	function setEdgeVisibilityViaCheckbox(checkbox, pCy=state.cy) {
+        setEdgeVisibility(checkbox.value, checkbox.checked, pCy)
+    }
+
+    /** Checkboxes required so ui elements are in sync with rendered graph */
+    function setEdgeVisibilityViaRelation(relation, visibility, pCy=state.cy, checkboxes) {
+        setEdgeVisibility(relation, visibility, pCy);
+        checkboxes.forEach((checkbox) => {
+            if (checkbox.value === relation) {
+                checkbox.checked = visibility;
+            }
+        });
+    }
+    
+    /** visibiliy: true if you want visible, false otherwise */
+    function setEdgeVisibility(relation, visibility, pCy=state.cy) {
+        const getChildrenInspectNodes = (nodeIds) => {
+            const result = new Set(nodeIds)
+            nodeIds.forEach((id) => {
+                const node = pCy.getElementById(id)
+                node.children().forEach((child) => result.add(child.id()))
+            })
+            return Array.from(result);
+        }
+
+        const updateHiddenEdges = (hiddenEdges) => {
+            const next = clone(hiddenEdges || {});
+            if (!visibility) {
+                next[relation] = pCy.edges(`[label = "${relation}"]`).union(next[relation]); // Ugly way (quick fix) to have next[checkbox.value] be always have all the original edges, better to set it once and then never change it
+                next[relation].remove();
+                return next;
+            }
+            if (next[relation]) {
+                if (state.inspect) {
+                    // Only restore edges that fit the current scopes
+                    // TODO bundles edges may result in inconsitencies. To fix: unbundle edges, restore edges in scope, then bundle again
+                    next[relation].remove();
+                    const scopes = state.inspect.scopes;
+                    const sccNodeIds = getChildrenInspectNodes(state.inspect.nodes);
+                    const outsideEdges = (edge) => !sccNodeIds.includes(edge.source().id()) && !sccNodeIds.includes(edge.target().id());
+                    const insideEdges = (edge) => sccNodeIds.includes(edge.source().id()) && sccNodeIds.includes(edge.target().id());
+                    const boundaryEdges = (edge) => sccNodeIds.includes(edge.source().id()) != sccNodeIds.includes(edge.target().id());
+                    const edgeScope = (edge) => (scopes.has("Outside") && outsideEdges(edge)) || (scopes.has("Inside") && insideEdges(edge)) || (scopes.has("Boundary") && boundaryEdges(edge))
+                    const edgesToRestore = next[relation].edges().filter((edge) => edge.source().id() !== undefined && edge.target().id !== undefined  && edge.data("label") === relation && edgeScope(edge))
+                    edgesToRestore.restore();
+                } else {
+                    next[relation].restore();
+                    next[relation] = null;
+                }
+            }
+            return next;
+        };
+        mutateState((s) => over(hiddenEdgesLens, updateHiddenEdges, s));
+    }
 
 	function setLineBends({ checked, name, value }) {
 		if (!state.cy || !checked) return;
 		state.cy.edges(`[label = "${name}"]`).style('curve-style', value);
 	}
 
+    function getUniqueEdgeLabels() {
+        return Array.from((state.hcy ? new Set(deriveRelationshipLabels(state.hcy.json().elements)) : new Set()).union(state.hiddenNodes.getRemovedEdgeLabels()).union(new Set(deriveRelationshipLabels(state.cy.json().elements))))
+    }
+
 	function fillRelationshipToggles(pCy = state.cy, elementId = '#reltab') {
 		const ctx = { pCy };
+        const groupEdgeLabels = (edgeLabels) => {
+            const result = {}
+            for (const edgeLabel of edgeLabels) {
+                let type = "other";
+                if ((edgeLabel in edgeCategories)) {type = edgeCategories[edgeLabel]}
+                if (!(type in result)) {
+                    result[type] = [];
+                }
+                result[type].push(edgeLabel)
+            }
+            return result;
+        }
 		return pipe(
-			(ctxIn) => ({ ...ctxIn, edgeLabels: deriveRelationshipLabels(ctxIn.pCy.json().elements) }),
+			(ctxIn) => ({ ...ctxIn, edgeLabels: getUniqueEdgeLabels() }),
 			tap(({ edgeLabels }) => {
-				ui.renderRelationshipToggles(elementId, edgeLabels, {
-					onToggleEdge: (checkbox) => setEdgeVisibility(checkbox, pCy),
+				ui.renderRelationshipToggles(elementId, groupEdgeLabels(edgeLabels), {
+					onToggleEdge: (checkbox) => setEdgeVisibilityViaCheckbox(checkbox, pCy),
 					onLineBend: setLineBends,
 					onLift: (label) => liftEdges(state.cy, label),
 					onLower: (label) => lowerEdges(state.cy, label),
 				});
 			}),
 			tap(() => {
-				ui.$all(`${elementId} input[name="showrels"]`).forEach((checkbox) => setEdgeVisibility(checkbox, pCy));
+				ui.$all(`${elementId} input[name="showrels"]`).forEach((checkbox) => setEdgeVisibilityViaCheckbox(checkbox, pCy));
 			})
 		)(ctx);
 	}
+
+    function restoreAllEdges(elementId, pCy = state.cy) {
+        const liftedEdges = pCy.scratch('_lift')
+        if (!liftedEdges) {
+            return;
+        }
+        for (const label in liftedEdges) {
+            const count = liftedEdges[label]
+            for (let i=0; i<count; i++) {
+                lowerEdges(pCy, label)
+            }
+        }
+        const labels = deriveRelationshipLabels(state.hcy.json().elements)
+        state.hiddenNodes.toggleAllOn()
+        labels.forEach((label) => {
+            setEdgeVisibilityViaRelation(label, true, pCy, ui.$all(`${elementId} input[name="showrels"]`))
+        })
+    }
 
 	function showTrace(_event, pCy = state.cy) {
 		const traceContext = {
@@ -236,28 +311,28 @@ export function createActions({ state, ui }) {
 
 	function bindCyInteractions(pCy = state.cy) {
 		const cy = pCy;
-		const cyDiv = ui.$('#cy');
+		const cyDiv = ui.$('#cy-baseline');
 
 		cy.on('select', 'node', (event) => {
 			event.target.addClass('selected');
-            console.log("selected node", event.target.data())
-			displayInfo('#infobody')(event.target);
+            console.log("selected node", event.target.data(), event.target.classes())
+			displayInfo('#infobody', () => {event.target.unselect()})(event.target);
 			if (ui.$('#infobox').style.display !== 'flex') {
 				ui.$('#infobox').style.display = 'flex';
-				cyDiv.style.right = '270px';
-				cy.animate({ panBy: { x: -135 } }, { duration: 200 });
+				// cyDiv.style.right = '270px';
+				// cy.animate({ panBy: { x: -135 } }, { duration: 200 });
 			}
 		});
 
 		cy.on('unselect', 'node', (event) => {
-			event.target.removeClass('selected');
+            event.target.removeClass('selected');
 			setTimeout(() => {
 				if (cy.$('node:selected').length === 0) {
 					event.target.cy().nodes().removeClass('highlight');
 					clearInfo('#infobody');
 					ui.$('#infobox').style.display = 'none';
-					cyDiv.style.right = '0px';
-					cy.animate({ panBy: { x: 135 } }, { duration: 200 });
+					// cyDiv.style.right = '0px';
+					// cy.animate({ panBy: { x: 135 } }, { duration: 200 });
 				}
 			}, 1);
 		});
@@ -320,12 +395,14 @@ export function createActions({ state, ui }) {
 
 	function initializePostRender(statecy, elementId) {
 		ui.renderColoringModes(state.coloringModes || []);
+        fillInspectionControls(statecy, elementId)
 		applyInitialColor(statecy);
 		fillRelationshipToggles(statecy, elementId);
 		fillFeatureDropdown(statecy, showTrace);
 		bindGraphPanelControls(statecy);
 		bindCyInteractions(statecy);
-		state.zoom.value = statecy.zoom();
+        toggleNodes(elementId, false)
+		// state.zoom.value = statecy.zoom();
 		if (statecy.edges().length < 5000) {
 			relayout(statecy, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value);
 		}
@@ -384,11 +461,67 @@ export function createActions({ state, ui }) {
 		adjustEdgeWidths(state.cy);
 	}
 
+    function toggleNodes(elementId, expand) {
+        if (expand) {
+            expansionLayouter.layoutExpandClasses(state, state.hiddenNodes)
+            // TODO hide edges
+            setEdgeVisibilityPreset(elementId, state.cy, 'class')
+            // fillRelationshipToggles(state.cy, elementId)
+        } else {
+            expansionLayouter.reset(state, state.hiddenNodes)
+        }
+        cacheNodeStyles(state.cy)
+        applyInitialColor(state.cy)
+    }
+
+    function fillInspectionControls(statecy, elementId) {
+        if (state.inspect === null) {
+            ui.removeScopes()
+        } else {
+            ui.listScopes(elementId, ["Inside", "Boundary", "Outside"], state.inspect.scopes, {
+                exit: () => {
+                    state.inspect = null, toggleNodes(elementId, false), 
+                    ui.removeScopes(elementId)
+                }, 
+                selectScope: selectScope, 
+                toggleNodes: (value) => toggleNodes(elementId, value),
+                zoom: () => statecy.animate({fit: {eles: state.inspect.fitElements, padding: 100}})
+            })
+        }
+    }
+
+    const selectScope = (target) => {
+        const scope = target.value
+        if (target.checked) {
+            state.inspect.scopes.add(scope)
+        } else {
+            state.inspect.scopes.delete(scope)
+        }
+    }
+
+    function setEdgeVisibilityPreset(elementId, statecy, preset="method") {
+        const allLabels = getUniqueEdgeLabels()
+        let defaultInspectEdges = {};
+        allLabels.forEach((label) => defaultInspectEdges[label] = false)
+        if (preset === "method") {
+            ["returns", "parameterizes", "typed", "invokes", "instantiates"].forEach((label) => defaultInspectEdges[label] = true)
+        } else if (preset === "class") {
+            ["calls", 'produces', 'accepts', 'holds', 'constructs'].forEach((label) => defaultInspectEdges[label] = true)
+        } else if (preset === "calls") {
+            defaultInspectEdges["calls"] = true
+        }
+        for (const [key, value] of Object.entries(defaultInspectEdges)) {
+            setEdgeVisibilityViaRelation(key, value, statecy, ui.$all(`${elementId} .reltab input[name="showrels"]`))
+        }
+    }
+
 	return {
 		applyInitialColor,
 		colorNodes,
+        toggleNodes,
 		toggleVisibility,
 		setEdgeVisibility,
+        setEdgeVisibilityViaRelation,
 		setLineBends,
 		fillRelationshipToggles,
 		showTrace,
@@ -399,5 +532,8 @@ export function createActions({ state, ui }) {
 		saveAsSvg,
 		getSvgUrl,
 		normalizeAfterEdgeMutation,
+        fillInspectionControls,
+        setEdgeVisibilityPreset,
+        restoreAllEdges,
 	};
 }

@@ -10,15 +10,12 @@ import {
 	collectRoleStereotypes,
 } from '../graphProcessing/headlessTransformations.js';
 import {
-    setSmellStyles,
 	adjustEdgeWidths,
 	cacheNodeStyles,
 	liftEdges,
 	recolorContainers,
 	removeContainmentEdges,
 	removeExtraNodes,
-	setLayerStyles,
-	setRsStyles,
 } from '../graphProcessing/visualTransformations.js';
 import {
 	addScratch,
@@ -32,6 +29,8 @@ import {
 import { deriveColoringModes } from './pure.js';
 import { hslString, whiten } from '../utilities/colors.js';
 import { pipe, tap } from '../composing.js';
+import { SCCNodeToggler, PreviewNodeToggler } from './nodeToggler.ts'
+import { RefactorEngine } from '../refactoring/refactorEngine.ts';
 
 const stageHomogenizeDepths = tap(({ cy }) => {
 	homogenizeDepthsOptimized(
@@ -47,6 +46,7 @@ const stageRemovePrimitives = tap(({ cy }) => removePrimitives(cy));
 const stageAdoptOrphans = tap(({ cy }) => adoptOrphans(cy));
 const stageCollectRoleStereotypes = tap(({ cy }) => collectRoleStereotypes(cy));
 const stageSetParents = tap(({ cy, state }) => setParents(cy, state.parentRel, false));
+const stageSetParentsEncapsulates = tap(({ cy, state }) => setParents(cy, 'encapsulates', false));
 const stageSetStyleClasses = tap(({ cy }) => setStyleClasses(cy));
 const stageAggregateLayers = tap(({ cy }) => aggregateLayers(cy));
 const stageAddSmellLabels = tap(({ cy, state }) => {addSmellLabels(cy, state)});
@@ -57,11 +57,7 @@ const stageLiftCallsOnce = tap(({ cy }) => liftEdges(cy, 'calls'));
 const stageLiftConstructsOnce = tap(({ cy }) => liftEdges(cy, 'constructs'));
 const stageRemoveContainmentEdges = tap(({ cy }) => removeContainmentEdges(cy));
 const stageAdjustEdgeWidths = tap(({ cy }) => adjustEdgeWidths(cy));
-const stageSetSmellStyles = tap(({ cy }) => {setSmellStyles(cy)});
-
-// Deprecated legacy/manual path. Keep these stage wrappers for quick rollback only.
-const stageSetLayerStyles = tap(({ cy, state }) => setLayerStyles(cy, state.layers, state.layerColors));
-const stageSetRsStyles = tap(({ cy }) => setRsStyles(cy));
+const stageHideMethods = tap(({ cy, state }) => setHideMethods(cy, state));
 
 function hasAnyLabel(node, labels) {
 	for (const label of labels || []) {
@@ -268,9 +264,26 @@ const stageBuildColoringRegistry = tap(({ cy, state }) => {
 	}
 });
 
+function setHideMethods(cy, state) {
+    // Remove all fields and methods of non smelly nodes to save space
+    cy.nodes('.Operation').filter((n) => !(hasAnyLabel(n, ["Modified"]) || hasAnyLabel(n.parent(), ['CD-smell', "inspect"]))).remove();
+    cy.nodes('.Variable').filter((n) => n.parent().data("labels") !== undefined && !(hasAnyLabel(n, ["Modified"]) || hasAnyLabel(n.parent(), ['CD-smell', "inspect"]))).remove();
+
+    if (state.id === "#tab-baseline") {
+        if (state.hiddenNodes instanceof SCCNodeToggler) {
+            state.hiddenNodes.update(state.cy)
+        } else {
+            state.hiddenNodes = new SCCNodeToggler(state.cy)
+        }
+    } else if (state.id === "#tab-preview") {
+        state.hiddenNodes = new PreviewNodeToggler(state.cy)
+    }
+}
+
 const stageRemoveExtraNodes = tap(({ cy }) => removeExtraNodes(cy));
 
 export function createHeadlessPipeline({ state }) {
+    console.log("state", state)
 	const pipeline = pipe(
 		stageHomogenizeDepths,
 		stageShortenRoots,
@@ -278,9 +291,10 @@ export function createHeadlessPipeline({ state }) {
 		stageAdoptOrphans,
 		stageCollectRoleStereotypes,
 		stageSetParents,
+        stageSetParentsEncapsulates,
+        stageAddSmellLabels,
 		stageSetStyleClasses,
-		stageAggregateLayers,
-        stageAddSmellLabels
+		stageAggregateLayers
 	);
 	return (ctx) => pipeline({ ...ctx, state });
 }
@@ -295,52 +309,19 @@ export function createVisualPipeline({ state }) {
 		stageLiftConstructsOnce,
 		stageRemoveContainmentEdges,
 		stageAdjustEdgeWidths,
-		// stageSetLayerStyles,
-		// stageSetRsStyles,
 		stageBuildColoringRegistry,
 		stageApplyLayerModeLegacy,
 		stageRemoveExtraNodes,
-        stageSetSmellStyles
+        stageHideMethods
 	);
 	return (ctx) => pipeline({ ...ctx, state });
 }
-
-
-const stageSuggestRefactorings = tap(({ cy, state }) => {
-    const refactorings = [];
-    // Get all dependency egdes between classes in scc for case distinction
-    const scc = state.stronglyConnectedComponents[0];
-    const node1Id = scc[0]
-    console.log("node1", node1Id);
-    const node1 = cy.getElementById(node1Id);
-    console.log(node1.data());
-
-    // Find all edges in scc, and make suitable data structure for furthe processing
-    const edgesOut = node1.outgoers((e) => {
-        return scc.includes(e.target().id());
-    })
-    const edgesIn = node1.incomers((e) => {
-        return scc.includes(e.source().id());
-    })
-    console.log(edgesOut.data());
-    console.log(edgesIn.data());
-
-    // Case distinction on edges
-
-    // Suggest refactorings based on edges
-    refactorings.push(...scc.map((node) => ({name: "Extract Interface", class: node})))
-    state.refactorings = refactorings;
-});
 
 export function createRefactoringPipeline({ state }) {
     const pipeline = pipe(
         stageSuggestRefactorings
     );
     return (ctx) => pipeline({ ...ctx, state });
-}
-
-export function runRefactoringPipeline(cy, state) {
-    return createRefactoringPipeline({ state })({ cy });
 }
 
 export function runHeadlessPipeline(headlessCy, state) {
@@ -350,3 +331,11 @@ export function runHeadlessPipeline(headlessCy, state) {
 export function runVisualPipeline(cy, state) {
 	return createVisualPipeline({ state })({ cy });
 }
+
+export const stageRunVisualPipeline = tap((ctx) => {
+	const visualPipeline = createVisualPipeline({ state: ctx.state });
+    ctx.cyAdapter.batch(ctx.state.cy, () => {
+        visualPipeline({ cy: ctx.state.cy });
+    });
+    // deriveRelationshipLabels(state.hcy.json().elements).forEach((relation) => ctx.state.hiddenEdges[relation] = ctx.state.cy.edges(`[label = "${relation}"]`) )
+});

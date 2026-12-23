@@ -1,5 +1,5 @@
 import { clearInfo } from '../uiControls/infoPanel.js';
-import { GraphService } from '../smell-detection/graphService.ts';
+import { GraphService, GraphServiceNumeric } from '../smell-detection/graphService.ts';
 import { GraphPreprocessor } from '../graphPreProcessing/graphPreprocessor.ts';
 import { augmentGraphWithDimensionMetadata, isColoringContractCompliant } from '../graphProcessing/dimensionMetadata.js';
 import { createActions } from './actions.js';
@@ -9,6 +9,7 @@ import { createAppState, installWindowStateShim } from './state.js';
 import { createUiAdapter } from './uiAdapter.js';
 import { tap } from '../composing.js';
 import { DEFAULT_COLOR_MAP, DEFAULT_COLOR_ORDER } from './constants.js';
+import { SCCInspectionController } from './sccInspectionController.ts'
 
 const pipeAsync = (...fns) => async (x) => {
 	let value = x;
@@ -19,16 +20,16 @@ const pipeAsync = (...fns) => async (x) => {
 };
 
 export function bootstrapApp() {
-	const state = createAppState();
+	const state = createAppState("#tab-baseline");
 	const ui = createUiAdapter();
 	const cyAdapter = createCyAdapter();
 	const actions = createActions({ state, ui });
     const graphPreprocessor = new GraphPreprocessor();
+    const sccController = new SCCInspectionController();
 	const headlessPipeline = createHeadlessPipeline({ state });
 	const visualPipeline = createVisualPipeline({ state });
-    const refactoringPipeline = createRefactoringPipeline({ state });
 	installWindowStateShim(state);
-    Split(['#cy', '#cypreview'])
+    Split(['#baseline', '#preview'])
 
 	const stageResetRuntimeState = tap((ctx) => {
 		ctx.state.hiddenEdges = {};
@@ -42,6 +43,12 @@ export function bootstrapApp() {
 			scratchKey: 'style_default',
 			enabled: true,
 		}];
+        
+        ctx.state.hiddenEdges = {};
+        ctx.state.stronglyConnectedComponents = [];
+        ctx.state.hiddenNodes = {};
+        ctx.state.refactorings = [];
+        ctx.state.inspect = null;
 	});
 
 	const stagePrepareGraph = tap((ctx) => {
@@ -49,25 +56,10 @@ export function bootstrapApp() {
 		ctx.state.coloringMeta = ctx.graph.coloringMeta || { nodes: [], edges: [] };
 	});
 
-    const stageDetectCyclicDependencies = tap((ctx) => {
-        // Convert labeled nodes and edges into sequential indices for SCC detection
-        let nodeMapping = {};
-        let k = 1;
-        for (let node of ctx.graph.abstract.elements.nodes) {
-            if (!node.data.labels.includes('Type')) continue;
-            nodeMapping[k] = node.data.id;
-            nodeMapping[node.data.id] = k;
-            k += 1;
-        }
-        
-        const problematic_interactions = ['calls', 'holds', 'accepts'];
-        let edges = ctx.graph.abstract.elements.edges.filter(edge => problematic_interactions.includes(edge.data.label) && nodeMapping.hasOwnProperty(edge.data.source) && nodeMapping.hasOwnProperty(edge.data.target)).map(edge => [nodeMapping[edge.data.source], nodeMapping[edge.data.target]]);
-        const SSCs = GraphService.getStronglyConnectedComponents(ctx.graph.abstract.elements.nodes.length, edges);
-        ui.listCyclicDependencies(SSCs.map(scc => scc.map(index => nodeMapping[index])));
-        
-        // Convert back to original node ids
-        ctx.state.stronglyConnectedComponents = SSCs.map(scc => scc.map(index => nodeMapping[index]));
-	});
+    const stageDetectSCC = tap((ctx) => {
+        sccController.detectCyclicDependencies(ctx)
+        sccController.listRefactorings(ctx)
+    })
 
 	const stageCreateHeadlessCy = async (ctx) => {
 		ctx.state.hcy = await ctx.cyAdapter.createHeadless(ctx.graph.abstract.elements);
@@ -82,7 +74,7 @@ export function bootstrapApp() {
 
 	const stageCreateVisualCy = async (ctx) => {
 		const numEdges = ctx.state.hcy.edges().length;
-		ctx.state.cy = await ctx.cyAdapter.createVisual(ctx.ui.$('#cy'), ctx.state.hcy.json().elements, ctx.style, numEdges > 5000);
+		ctx.state.cy = await ctx.cyAdapter.createVisual(ctx.ui.$('#cy-baseline'), ctx.state.hcy.json().elements, ctx.style, numEdges > 5000);
 		return ctx;
 	};
 
@@ -90,72 +82,21 @@ export function bootstrapApp() {
 		ctx.cyAdapter.batch(ctx.state.cy, () => {
 			visualPipeline({ cy: ctx.state.cy });
 		});
+        // deriveRelationshipLabels(state.hcy.json().elements).forEach((relation) => ctx.state.hiddenEdges[relation] = ctx.state.cy.edges(`[label = "${relation}"]`) )
 	});
-
-    const stageCreateRefactoringPipeline = async (ctx) => {
-		ctx.state.refactoringPipeline = await ctx.cyAdapter.createHeadless(ctx.graph.abstract.elements);
-		return ctx;
-	};
-
-    const stageRunRefactoringPipeline = tap((ctx) => {
-		ctx.cyAdapter.batch(ctx.state.refactoringPipeline, () => {
-			refactoringPipeline({ cy: ctx.state.hcy });
-		});
-        ui.listRefactorings(state.refactorings, (refactoring) => previewRefactoring(ctx, refactoring));
-	});
-
-    const previewRefactoring = async (ctx, refactoring) => {
-        console.log("preview loading..", refactoring)
-        const numEdges = ctx.state.hcy.edges().length;
-        const cynew = await ctx.cyAdapter.createVisual(ctx.ui.$('#cypreview'), ctx.state.cy.json().elements, ctx.style, numEdges > 5000);
-        
-        const nodeToRefactor = cynew.getElementById(refactoring.class)
-        const interfaceName = "I" + nodeToRefactor.data("label")
-        const nodes = cynew.add([
-            {
-                group: 'nodes',
-                data: { id: interfaceName, label: interfaceName,  name: interfaceName, labels: ["Type"], name: interfaceName, properties: { "type": "interface", "kind": "class", "simpleName": "Int" } },
-            }, 
-            {
-                group: 'edges',
-                data: { source: nodeToRefactor.id(), target: interfaceName, label: 'myInterface' },
-            }
-        ]);
-
-        cynew.getElementById(interfaceName).move({ parent: nodeToRefactor.parent().id() });
-
-        nodes.forEach((ele) => {
-		if (ele.data('label')) {
-			ele.addClass(ele.data('label'))
-		}
-		if (ele.data('labels')) {
-			ele.data('labels').forEach(label => ele.addClass(label));
-		}
-        });
-
-        // ctx.cyAdapter.batch(cynew, () => {
-		// 	headlessPipeline({ cy: cynew });
-		// });
-        ctx.cyAdapter.batch(cynew, () => {
-			visualPipeline({ cy: cynew });
-		});
-        ctx.actions.initializePostRender(cynew, "#reltab2");
-    }
 
 	const stageRunPostRender = tap((ctx) => {
-		ctx.actions.initializePostRender(state.cy, '#reltab');
+		ctx.actions.initializePostRender(state.cy, '#tab-baseline');
 	});
 
 	const initializeGraph = pipeAsync(
 		stageResetRuntimeState,
 		stagePrepareGraph,
-        stageDetectCyclicDependencies,
 		stageCreateHeadlessCy,
+        stageDetectSCC,
 		stageRunHeadlessPipeline,
 		stageCreateVisualCy,
 		stageRunVisualPipeline,
-        stageCreateRefactoringPipeline,
-        stageRunRefactoringPipeline,
 		stageRunPostRender
 	);
 
@@ -166,11 +107,14 @@ export function bootstrapApp() {
 		ui.on('click', ui.$('#btn-toggleVisibility'), actions.toggleVisibility);
 		ui.on('click', ui.$('#btn-hideClasses'), () => actions.setClassVisibilityTap('cxttap'));
 		ui.on('click', ui.$('#btn-showClasses'), () => actions.setClassVisibilityTap('tap'));
+        ui.on('click', ui.$('#tool-info-button'), () => ui.$('#tool-info-dialog').showModal())
+        ui.on('click', ui.$('#tool-info-close'), () => ui.$('#tool-info-dialog').close())
+        ui.on('click', ui.$('#tool-info-dialog'), (e) => {if (e.target === ui.$('#tool-info-dialog')) {ui.$('#tool-info-dialog').close()}})
+        ui.on('change', ui.$('#select-sample-project'), (e) => {if (e.target.value !== "None") {const params = new URLSearchParams(window.location.search); params.set('p', e.target.value); window.location.search = params}})
 	};
 
 	const initFromPayload = async ({ rawGraph, style, sourceName }) => {
 		await initializeGraph({ rawGraph, style, sourceName, state, ui, cyAdapter, actions });
-        // await initializeGraph({ rawGraph, style, sourceName, state, ui, cyAdapter, actions });
 	};
 
 	const initFromQueryParam = async (fileName) => {
@@ -215,7 +159,8 @@ export function bootstrapApp() {
         cytoscape.warnings(false);
 		actions.bindWindowShortcuts();
 		bindStaticControls();
-		ui.bindTabs();
+		ui.bindTabs("#general-traces");
+        ui.bindTabs("#baseline-preview");
 
 		const fileName = new URLSearchParams(window.location.search).get('p');
 		if (!fileName) return;

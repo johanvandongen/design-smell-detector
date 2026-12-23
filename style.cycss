@@ -48,6 +48,25 @@ node.Type {
   text-border-color: grey;
 }
 
+node.Type.Expanded {
+  text-valign: top;
+  text-margin-y: -8px;
+  text-background-color: #ececec;
+  text-background-shape: rectangle;
+  text-background-padding: 8;
+  text-background-opacity: 1;
+  text-border-color: grey;
+  text-border-width: 3;
+  text-border-opacity: 1;
+}
+
+node.Type.Expanded.New {
+  text-border-color: green;
+}
+node.Type.Expanded.Modified {
+  text-border-color: orange;
+}
+
 node[labels.1 = "vulnerable"]{
   border-color: #ff0000;
   border-width: 4;
@@ -81,7 +100,32 @@ node[properties.kind = "file"] {
 }
 
 node[properties.kind = "field"] {
-  shape: ellipse;
+  shape: round-rectangle;
+  font-size: 16;
+  padding: 4px;
+  height: label;
+  width: label;
+  label: data(properties.simpleName);
+  border-color: grey;
+  background-color: whitesmoke;
+  border-width: 1px;
+  text-halign: center;
+  text-valign: center;
+  text-border-color: grey;
+}
+node[properties.kind = "constructor"] {
+  shape: round-rectangle;
+  font-size: 16;
+  padding: 4px;
+  height: label;
+  width: label;
+  label: data(properties.simpleName);
+  border-color: grey;
+  background-color: whitesmoke;
+  border-width: 1px;
+  text-halign: center;
+  text-valign: center;
+  text-border-color: grey;
 }
 
 node[properties.kind = "parameter"] {
@@ -90,6 +134,16 @@ node[properties.kind = "parameter"] {
 
 node[properties.kind = "method"] {
   shape: round-rectangle;
+  font-size: 16;
+  padding: 4px;
+  height: label;
+  width: label;
+  label: data(label);
+  background-color: whitesmoke;
+  border-width: 1px;
+  text-halign: center;
+  text-valign: center;
+  text-border-color: grey;
 }
 
 node[properties.kind = "ctor"] {
@@ -107,10 +161,12 @@ node[labels.0 = "BugType"] {
 edge {
   width: 3;
   line-fill: linear-gradient;
-  line-gradient-stop-colors: #FFCC66 #004080;
+  line-gradient-stop-colors: #FFCC66 #004080; 
+  line-gradient-stop-colors: #3B82F6 #F97316;
+  
   line-gradient-stop-positions: 0% 100%;
   source-arrow-shape: none;
-  target-arrow-shape: none;
+  target-arrow-shape: triangle;
   line-color: #004080;
   target-arrow-color: #004080;
   source-arrow-color: #FFCC66;
@@ -118,6 +174,9 @@ edge {
   edge-text-rotation: autorotate;
   label: data(interaction);
   arrow-scale: 1.5;
+  
+  taxi-direction: leftward;
+  taxi-turn: -32px;
 }
 
 edge[label = "encloses"] {
@@ -130,17 +189,52 @@ edge[label = "encloses"] {
   taxi-turn: -32px;
 }
 
-edge[label = "calls"] {
+edge[label = "typed"] {
   source-arrow-color: #000080;
   line-fill: linear-gradient;
   line-gradient-stop-colors: #CCFF66 #000080;
   line-gradient-stop-positions: 0% 100%;
   source-arrow-shape: none;
-  target-arrow-shape: none;
+  target-arrow-shape: triangle;
   line-style: dashed;
   taxi-direction: leftward;
   taxi-turn: -32px;
 }
+edge[label = "parameterizes"] {
+  source-arrow-color: #000080;
+  line-fill: linear-gradient;
+  line-gradient-stop-colors: #CCFF66 #000080;
+  line-gradient-stop-positions: 0% 100%;
+  source-arrow-shape: none;
+  target-arrow-shape: triangle;
+  line-style: dashed;
+  taxi-direction: leftward;
+  taxi-turn: -32px;
+}
+edge[label = "instantiates"] {
+  source-arrow-color: #000080;
+  line-fill: linear-gradient;
+  line-gradient-stop-colors: #CCFF66 #000080;
+  line-gradient-stop-positions: 0% 100%;
+  source-arrow-shape: none;
+  target-arrow-shape: triangle;
+  line-style: dashed;
+  taxi-direction: leftward;
+  taxi-turn: -32px;
+}
+edge[label = "invokes"] {
+  source-arrow-color: #000080;
+  line-fill: linear-gradient;
+  line-gradient-stop-colors: #CCFF66 #000080;
+  line-gradient-stop-positions: 0% 100%;
+  source-arrow-shape: none;
+  target-arrow-shape: triangle;
+  line-style: dashed;
+  taxi-direction: leftward;
+  taxi-turn: -32px;
+}
+
+
 
 edge[label = "CD-smell"] {
   line-fill: linear-gradient;
@@ -152,40 +246,7 @@ edge[label = "CD-smell"] {
   line-style: solid;
 }
 
-edge[label = "constructs"] {
-  target-arrow-color: #A61340;
-  line-fill: linear-gradient;
-  line-gradient-stop-colors: #FFFF66 #A61340;
-  line-gradient-stop-positions: 0% 100%;
-  source-arrow-shape: none;
-  target-arrow-shape: none;
-  arrow-scale: 1.5;
-  taxi-direction: leftward;
-  taxi-turn: -32px;
-}
 
-edge[label = "accepts"] {
-  target-arrow-color: #800000;
-  line-fill: linear-gradient;
-  line-gradient-stop-colors: #66FF66 #800000;
-  line-gradient-stop-positions: 0% 100%;
-  source-arrow-shape: none;
-  target-arrow-shape: none;
-  taxi-direction: leftward;
-  taxi-turn: -32px;
-}
-
-edge[label = "holds"] {
-  source-arrow-color: #400080;
-  line-fill: linear-gradient;
-  line-gradient-stop-colors: #66FFCC #400080;
-  line-gradient-stop-positions: 0% 100%;
-  source-arrow-shape: none;
-  source-arrow-fill: hollow;
-  target-arrow-shape: none;
-  taxi-direction: leftward;
-  taxi-turn: -32px;
-}
 
 edge[label = "specializes"] {
   source-arrow-color: #804000;
@@ -251,6 +312,12 @@ edge[label = "returns"] {
   line-style: dashed;
   taxi-direction: leftward;
   taxi-turn: -32px;
+}
+
+edge[kind = "removed"] {
+  line-color: red;
+  line-gradient-stop-colors: red red;
+  target-arrow-color: red;
 }
 
 .pkghidden .filehidden {

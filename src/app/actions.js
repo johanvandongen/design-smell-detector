@@ -497,6 +497,17 @@ export function createActions({ state, ui }) {
         } else {
             state.inspect.scopes.delete(scope)
         }
+        refreshVisibleEdgesToScope()
+    }
+
+    /** Re-applies the scope filter to every ticked dependency type. */
+    function refreshVisibleEdgesToScope() {
+        const checkboxes = ui.$all(`${state.id} .reltab input[name="showrels"]`)
+        const tickedRelations = checkboxes.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.value)
+        tickedRelations.forEach((relation) => {
+            setEdgeVisibility(relation, false, state.cy) // Hide first: showing only filters by scope when the edges of the type are stored as hidden
+            setEdgeVisibility(relation, true, state.cy)
+        })
     }
 
     function setEdgeVisibilityPreset(elementId, statecy, preset="method") {
@@ -511,6 +522,9 @@ export function createActions({ state, ui }) {
             defaultInspectEdges["calls"] = true
         }
         for (const [key, value] of Object.entries(defaultInspectEdges)) {
+            if (value) {
+                setEdgeVisibility(key, false, statecy) // Hide first: showing only filters by scope when the edges of the type are stored as hidden
+            }
             setEdgeVisibilityViaRelation(key, value, statecy, ui.$all(`${elementId} .reltab input[name="showrels"]`))
         }
     }

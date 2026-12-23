@@ -5,6 +5,8 @@
  * Settings are kept in localStorage, so they survive a reload (selecting a sample project reloads the page).
  */
 
+import { featureLog } from './featureLogger.js';
+
 const STORAGE_KEY = 'displaySettings';
 
 const SETTINGS = [
@@ -46,8 +48,22 @@ export function bindDisplaySettings(ui) {
 		});
 	}
 
+	const showLogCount = () => {
+		ui.$('#feature-log-count').textContent = `${featureLog.entries().length} entries logged.`;
+	};
+	ui.on('click', ui.$('#feature-log-download'), () => featureLog.download());
+	ui.on('click', ui.$('#feature-log-clear'), () => {
+		if (confirm('Delete the feature log? Download it first if you need it.')) {
+			featureLog.clear();
+			showLogCount();
+		}
+	});
+
 	const dialog = ui.$('#settings-dialog');
-	ui.on('click', ui.$('#settings-button'), () => dialog.showModal());
+	ui.on('click', ui.$('#settings-button'), () => {
+		showLogCount();
+		dialog.showModal();
+	});
 	ui.on('click', ui.$('#settings-close'), () => dialog.close());
 	ui.on('click', dialog, (e) => { if (e.target === dialog) { dialog.close(); } });
 }

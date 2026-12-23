@@ -10,6 +10,7 @@ import { clone, identity, lens, not, over, pipe, tap } from '../composing.js';
 import { ExpansionLayout } from './expansionLayout.js';
 import { edgeCategories } from '../graphPreProcessing/graphPreprocessor.js';
 import { createCyAdapter } from './cyAdapter.js';
+import { logFeatureState, viewName } from './featureLogger.js';
 
 const hiddenEdgesLens = lens(
 	(state) => state.hiddenEdges,
@@ -61,8 +62,9 @@ export function createActions({ state, ui }) {
 		state.flip = !state.flip;
 	}
 
-	function setEdgeVisibilityViaCheckbox(checkbox, pCy=state.cy) {
+	function setEdgeVisibilityViaCheckbox(checkbox, pCy=state.cy, trigger='auto') {
         setEdgeVisibility(checkbox.value, checkbox.checked, pCy)
+        logEdgeVisibility(checkbox.value, checkbox.checked, trigger)
     }
 
     /** Checkboxes required so ui elements are in sync with rendered graph */
@@ -73,6 +75,12 @@ export function createActions({ state, ui }) {
                 checkbox.checked = visibility;
             }
         });
+        logEdgeVisibility(relation, visibility, 'auto')
+    }
+
+    function logEdgeVisibility(relation, visibility, trigger) {
+        const category = edgeCategories[relation] ?? 'other'
+        logFeatureState('edge-visibility', visibility, { target: relation, category, view: viewName(state.id), trigger })
     }
     
     /** visibiliy: true if you want visible, false otherwise */
@@ -143,7 +151,7 @@ export function createActions({ state, ui }) {
 			(ctxIn) => ({ ...ctxIn, edgeLabels: getUniqueEdgeLabels() }),
 			tap(({ edgeLabels }) => {
 				ui.renderRelationshipToggles(elementId, groupEdgeLabels(edgeLabels), {
-					onToggleEdge: (checkbox) => setEdgeVisibilityViaCheckbox(checkbox, pCy),
+					onToggleEdge: (checkbox) => setEdgeVisibilityViaCheckbox(checkbox, pCy, 'user'),
 					onLineBend: setLineBends,
 					onLift: (label) => liftEdges(state.cy, label),
 					onLower: (label) => lowerEdges(state.cy, label),
@@ -461,7 +469,8 @@ export function createActions({ state, ui }) {
 		adjustEdgeWidths(state.cy);
 	}
 
-    function toggleNodes(elementId, expand) {
+    function toggleNodes(elementId, expand, trigger = 'auto') {
+        logFeatureState('methods-fields', expand, { view: viewName(elementId), trigger })
         if (expand) {
             expansionLayouter.layoutExpandClasses(state, state.hiddenNodes)
             // TODO hide edges
@@ -478,13 +487,17 @@ export function createActions({ state, ui }) {
         if (state.inspect === null) {
             ui.removeScopes()
         } else {
-            ui.listScopes(elementId, ["Inside", "Boundary", "Outside"], state.inspect.scopes, {
+            const scopes = ["Inside", "Boundary", "Outside"]
+            // The controls are rendered with these defaults
+            logFeatureState('methods-fields', false, { view: viewName(elementId), trigger: 'auto' })
+            scopes.forEach((scope) => logScope(scope, state.inspect.scopes.has(scope), 'auto'))
+            ui.listScopes(elementId, scopes, state.inspect.scopes, {
                 exit: () => {
                     state.inspect = null, toggleNodes(elementId, false), 
                     ui.removeScopes(elementId)
                 }, 
                 selectScope: selectScope, 
-                toggleNodes: (value) => toggleNodes(elementId, value),
+                toggleNodes: (value) => toggleNodes(elementId, value, 'user'),
                 zoom: () => statecy.animate({fit: {eles: state.inspect.fitElements, padding: 100}})
             })
         }
@@ -497,7 +510,12 @@ export function createActions({ state, ui }) {
         } else {
             state.inspect.scopes.delete(scope)
         }
+        logScope(scope, target.checked, 'user')
         refreshVisibleEdgesToScope()
+    }
+
+    function logScope(scope, selected, trigger) {
+        logFeatureState('scope', selected, { target: scope, view: viewName(state.id), trigger })
     }
 
     /** Re-applies the scope filter to every ticked dependency type. */

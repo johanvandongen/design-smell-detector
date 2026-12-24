@@ -148,6 +148,30 @@ export const lowerEdges = function (pCy, label) {
 	adjustEdgeWidths(pCy);
 };
 
+// '_lift' counts the lifts applied to the edges of a label. '_liftSkipped' remembers the level to return to
+// while the edges of a label are shown unlifted (see setEdgeVisibility in actions.js).
+const setLiftScratch = (pCy, key, label, level) => pCy.scratch(key, { ...(pCy.scratch(key) || {}), [label]: level });
+
+export const getLiftLevel = (pCy, label) => pCy.scratch('_lift')?.[label] ?? 0;
+export const resetLiftLevel = (pCy, label) => setLiftScratch(pCy, '_lift', label, 0);
+export const getSkippedLiftLevel = (pCy, label) => pCy.scratch('_liftSkipped')?.[label] ?? 0;
+export const setSkippedLiftLevel = (pCy, label, level) => setLiftScratch(pCy, '_liftSkipped', label, level);
+
+/** Returns the edges with every lifted edge replaced by the edges it bundles, recursively. Restores nothing. */
+export const unbundleEdges = function (pCy, edges) {
+	const unbundled = new Set();
+	const collect = (edge) => {
+		const bundle = edge.data('properties.bundle');
+		if (bundle) {
+			bundle.forEach(collect);
+		} else {
+			unbundled.add(edge);
+		}
+	};
+	edges.forEach(collect);
+	return pCy.collection([...unbundled]);
+};
+
 export const removeContainmentEdges = function (pCy) {
 	pCy.edges('[label="encloses"]').remove();
 }

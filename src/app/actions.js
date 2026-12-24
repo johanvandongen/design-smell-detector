@@ -2,7 +2,7 @@ import { clearInfo, displayInfo } from '../uiControls/infoPanel.js';
 import { displayLegend } from '../uiControls/nodesPanel.js';
 import { fillFeatureDropdown } from '../uiControls/edgesPanel.js';
 import { highlight, relayout } from '../uiControls/graphPanel.js';
-import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood, cacheNodeStyles } from '../graphProcessing/visualTransformations.js';
+import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood, cacheNodeStyles, unbundleEdges, getLiftLevel, resetLiftLevel, getSkippedLiftLevel, setSkippedLiftLevel } from '../graphProcessing/visualTransformations.js';
 import { ft_colors } from '../utilities/colors.js';
 import { arrayIntersection, getScratch, isPureContainer, nodeHasLabel } from '../utilities/utils.js';
 import { deriveColorLegendModel, deriveRelationshipLabels } from './pure.js';
@@ -86,6 +86,24 @@ export function createActions({ state, ui }) {
             return Array.from(result);
         }
 
+        const liftTimes = (level) => {
+            for (let i = 0; i < level; i++) {
+                liftEdges(pCy, relation);
+            }
+            setSkippedLiftLevel(pCy, relation, 0);
+        };
+
+        const isInScope = (edge) => {
+            const scopes = state.inspect.scopes;
+            const sccNodeIds = getChildrenInspectNodes(state.inspect.nodes);
+            const sourceInside = sccNodeIds.includes(edge.source().id());
+            const targetInside = sccNodeIds.includes(edge.target().id());
+            const isInside = sourceInside && targetInside;
+            const isOutside = !sourceInside && !targetInside;
+            const isBoundary = sourceInside !== targetInside;
+            return (scopes.has("Inside") && isInside) || (scopes.has("Outside") && isOutside) || (scopes.has("Boundary") && isBoundary);
+        };
+
         const updateHiddenEdges = (hiddenEdges) => {
             const next = clone(hiddenEdges || {});
             if (!visibility) {
@@ -94,21 +112,26 @@ export function createActions({ state, ui }) {
                 return next;
             }
             if (next[relation]) {
+                // Scope is decided per unlifted edge: a lifted edge can bundle edges inside the SCC.
+                // Leave edges unbundles when inspecting the SCC at inside or boundrary level. When outside is selected, bundle again to remembered lift level to reduce visual clutter.
+                const liftLevel = getLiftLevel(pCy, relation) || getSkippedLiftLevel(pCy, relation);
+                next[relation].remove();
+                const unbundled = unbundleEdges(pCy, next[relation]);
+                resetLiftLevel(pCy, relation);
                 if (state.inspect) {
-                    // Only restore edges that fit the current scopes
-                    // TODO bundles edges may result in inconsitencies. To fix: unbundle edges, restore edges in scope, then bundle again
-                    next[relation].remove();
-                    const scopes = state.inspect.scopes;
-                    const sccNodeIds = getChildrenInspectNodes(state.inspect.nodes);
-                    const outsideEdges = (edge) => !sccNodeIds.includes(edge.source().id()) && !sccNodeIds.includes(edge.target().id());
-                    const insideEdges = (edge) => sccNodeIds.includes(edge.source().id()) && sccNodeIds.includes(edge.target().id());
-                    const boundaryEdges = (edge) => sccNodeIds.includes(edge.source().id()) != sccNodeIds.includes(edge.target().id());
-                    const edgeScope = (edge) => (scopes.has("Outside") && outsideEdges(edge)) || (scopes.has("Inside") && insideEdges(edge)) || (scopes.has("Boundary") && boundaryEdges(edge))
-                    const edgesToRestore = next[relation].edges().filter((edge) => edge.source().id() !== undefined && edge.target().id !== undefined  && edge.data("label") === relation && edgeScope(edge))
-                    edgesToRestore.restore();
+                    const hasEndpoints = (edge) => edge.source().id() !== undefined && edge.target().id() !== undefined;
+                    const edgesInScope = unbundled.filter((edge) => hasEndpoints(edge) && isInScope(edge));
+                    edgesInScope.restore();
+                    next[relation] = unbundled;
+                    if (state.inspect.scopes.has("Outside")) {
+                        liftTimes(liftLevel);
+                    } else {
+                        setSkippedLiftLevel(pCy, relation, liftLevel);
+                    }
                 } else {
-                    next[relation].restore();
+                    unbundled.restore();
                     next[relation] = null;
+                    liftTimes(liftLevel);
                 }
             }
             return next;

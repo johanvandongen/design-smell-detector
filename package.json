@@ -6,6 +6,7 @@
     "test": "node --test test/*.test.js",
     "test:smoke": "node scripts/smoke-test.mjs",
     "dev": "vite",
+    "build": "vite build",
     "type-check": "tsc --noEmit",
     "type-check-watch": "npx tsc --noEmit --watch"
   },

@@ -529,6 +529,23 @@ body:not(.hide-refactorings) #menu-refactor-hidden {
     margin: 8px 0;
     cursor: pointer;
 }
+
+.settings-dialog .settings-section {
+    margin-top: 20px;
+}
+
+.feature-log-report {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.feature-log-report th,
+.feature-log-report td {
+    text-align: left;
+    padding: 4px 8px;
+    border-bottom: 1px solid #eee;
+}
 /** END settings modal */
 
 /*

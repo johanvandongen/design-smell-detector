@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:smoke": "node scripts/smoke-test.mjs",
+    "log-report": "node scripts/feature-log-report.mjs",
     "dev": "vite",
     "type-check": "tsc --noEmit",
     "type-check-watch": "npx tsc --noEmit --watch"

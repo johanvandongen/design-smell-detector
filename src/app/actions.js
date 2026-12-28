@@ -10,7 +10,10 @@ import { clone, identity, lens, not, over, pipe, tap } from '../composing.js';
 import { ExpansionLayout } from './expansionLayout.js';
 import { edgeCategories } from '../graphPreProcessing/graphPreprocessor.js';
 import { createCyAdapter } from './cyAdapter.js';
-import { logFeatureState, viewName } from './featureLogger.js';
+import { featureLogger } from '../feature-logging/featureLogger.ts';
+
+/** Converts a view's element id ('#tab-baseline') to its name ('baseline'). */
+const viewName = (elementId) => elementId?.replace('#tab-', '') ?? null;
 
 const hiddenEdgesLens = lens(
 	(state) => state.hiddenEdges,
@@ -80,7 +83,7 @@ export function createActions({ state, ui }) {
 
     function logEdgeVisibility(relation, visibility, trigger) {
         const category = edgeCategories[relation] ?? 'other'
-        logFeatureState('edge-visibility', visibility, { target: relation, category, view: viewName(state.id), trigger })
+        featureLogger.logState('edge-visibility', visibility, { target: relation, category, view: viewName(state.id), trigger })
     }
     
     /** visibiliy: true if you want visible, false otherwise */
@@ -470,7 +473,7 @@ export function createActions({ state, ui }) {
 	}
 
     function toggleNodes(elementId, expand, trigger = 'auto') {
-        logFeatureState('methods-fields', expand, { view: viewName(elementId), trigger })
+        featureLogger.logState('methods-fields', expand, { view: viewName(elementId), trigger })
         if (expand) {
             expansionLayouter.layoutExpandClasses(state, state.hiddenNodes)
             // TODO hide edges
@@ -489,7 +492,7 @@ export function createActions({ state, ui }) {
         } else {
             const scopes = ["Inside", "Boundary", "Outside"]
             // The controls are rendered with these defaults
-            logFeatureState('methods-fields', false, { view: viewName(elementId), trigger: 'auto' })
+            featureLogger.logState('methods-fields', false, { view: viewName(elementId), trigger: 'auto' })
             scopes.forEach((scope) => logScope(scope, state.inspect.scopes.has(scope), 'auto'))
             ui.listScopes(elementId, scopes, state.inspect.scopes, {
                 exit: () => {
@@ -515,7 +518,7 @@ export function createActions({ state, ui }) {
     }
 
     function logScope(scope, selected, trigger) {
-        logFeatureState('scope', selected, { target: scope, view: viewName(state.id), trigger })
+        featureLogger.logState('scope', selected, { target: scope, view: viewName(state.id), trigger })
     }
 
     /** Re-applies the scope filter to every ticked dependency type. */

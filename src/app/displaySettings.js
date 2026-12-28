@@ -5,8 +5,9 @@
  * Settings are kept in localStorage, so they survive a reload (selecting a sample project reloads the page).
  */
 
-import { featureLog } from './featureLogger.js';
-import { computeFeatureReport, renderFeatureReport } from './featureLogReport.js';
+import { featureLogger } from '../feature-logging/featureLogger.ts';
+import { FeatureMetrics } from '../feature-logging/featureMetrics.ts';
+import { FeatureLogReportView } from './featureLogReportView.ts';
 
 const STORAGE_KEY = 'displaySettings';
 
@@ -65,10 +66,10 @@ const bindDialogClose = (ui, dialog, closeButtonId) => {
 
 /** The log controls are shown only while logging is enabled. */
 const showFeatureLogControls = (ui) => {
-	const enabled = featureLog.isEnabled();
+	const enabled = featureLogger.isEnabled();
 	ui.$('#setting-feature-logging').checked = enabled;
 	ui.$('#feature-log-controls').hidden = !enabled;
-	ui.$('#feature-log-count').textContent = `${featureLog.entries().length} entries logged.`;
+	ui.$('#feature-log-count').textContent = `${featureLogger.getEntries().length} entries logged.`;
 };
 
 const confirmDeleteLog = (action) => confirm(`${action} deletes the feature log. Download it first if you need it. Continue?`);
@@ -81,23 +82,22 @@ const bindFeatureLogControls = (ui) => {
 			checkbox.checked = true;
 			return;
 		}
-		featureLog.setEnabled(checkbox.checked);
+		featureLogger.setEnabled(checkbox.checked);
 		showFeatureLogControls(ui);
 	});
 
-	ui.on('click', ui.$('#feature-log-download'), () => featureLog.download());
+	ui.on('click', ui.$('#feature-log-download'), () => featureLogger.download());
 	ui.on('click', ui.$('#feature-log-clear'), () => {
 		if (confirmDeleteLog('Clearing')) {
-			featureLog.clear();
+			featureLogger.clear();
 			showFeatureLogControls(ui);
 		}
 	});
 
 	const reportDialog = ui.$('#feature-log-report-dialog');
 	ui.on('click', ui.$('#feature-log-report-button'), () => {
-		const entries = featureLog.entries();
-		const report = computeFeatureReport(entries, Date.now()); // Logging is on, so the report runs until now
-		renderFeatureReport(ui, '#feature-log-report', report, entries.length);
+		const metrics = FeatureMetrics.fromEntries(featureLogger.getEntries(), Date.now()); // Logging is on, so the log runs until now
+		FeatureLogReportView.render(ui.$('#feature-log-report'), metrics.tables());
 		reportDialog.showModal();
 	});
 	bindDialogClose(ui, reportDialog, '#feature-log-report-close');

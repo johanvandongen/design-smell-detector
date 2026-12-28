@@ -11,7 +11,7 @@ import { tap } from '../composing.js';
 import { DEFAULT_COLOR_MAP, DEFAULT_COLOR_ORDER } from './constants.js';
 import { SCCInspectionController } from './sccInspectionController.ts'
 import { bindDisplaySettings } from './displaySettings.js';
-import { logFeatureEvent } from './featureLogger.js';
+import { logGraphReset } from './featureLogger.js';
 
 const pipeAsync = (...fns) => async (x) => {
 	let value = x;
@@ -116,7 +116,7 @@ export function bootstrapApp() {
 	};
 
 	const initFromPayload = async ({ rawGraph, style, sourceName }) => {
-		logFeatureEvent('load-project', { target: sourceName });
+		logGraphReset('load-project', { target: sourceName });
 		await initializeGraph({ rawGraph, style, sourceName, state, ui, cyAdapter, actions });
 	};
 
@@ -160,7 +160,7 @@ export function bootstrapApp() {
 
 	ui.on('DOMContentLoaded', document, async () => {
         cytoscape.warnings(false);
-		logFeatureEvent('page-load');
+		logGraphReset('page-load');
 		actions.bindWindowShortcuts();
 		bindStaticControls();
 		bindDisplaySettings(ui);

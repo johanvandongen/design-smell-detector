@@ -6,6 +6,7 @@
  */
 
 import { featureLog } from './featureLogger.js';
+import { computeFeatureReport, renderFeatureReport } from './featureLogReport.js';
 
 const STORAGE_KEY = 'displaySettings';
 
@@ -48,22 +49,56 @@ export function bindDisplaySettings(ui) {
 		});
 	}
 
-	const showLogCount = () => {
-		ui.$('#feature-log-count').textContent = `${featureLog.entries().length} entries logged.`;
-	};
+	const dialog = ui.$('#settings-dialog');
+	bindFeatureLogControls(ui);
+	ui.on('click', ui.$('#settings-button'), () => {
+		showFeatureLogControls(ui);
+		dialog.showModal();
+	});
+	bindDialogClose(ui, dialog, '#settings-close');
+}
+
+const bindDialogClose = (ui, dialog, closeButtonId) => {
+	ui.on('click', ui.$(closeButtonId), () => dialog.close());
+	ui.on('click', dialog, (e) => { if (e.target === dialog) { dialog.close(); } });
+};
+
+/** The log controls are shown only while logging is enabled. */
+const showFeatureLogControls = (ui) => {
+	const enabled = featureLog.isEnabled();
+	ui.$('#setting-feature-logging').checked = enabled;
+	ui.$('#feature-log-controls').hidden = !enabled;
+	ui.$('#feature-log-count').textContent = `${featureLog.entries().length} entries logged.`;
+};
+
+const confirmDeleteLog = (action) => confirm(`${action} deletes the feature log. Download it first if you need it. Continue?`);
+
+const bindFeatureLogControls = (ui) => {
+	const checkbox = ui.$('#setting-feature-logging');
+	ui.on('change', checkbox, () => {
+		const isDisabling = !checkbox.checked;
+		if (isDisabling && !confirmDeleteLog('Turning off logging')) {
+			checkbox.checked = true;
+			return;
+		}
+		featureLog.setEnabled(checkbox.checked);
+		showFeatureLogControls(ui);
+	});
+
 	ui.on('click', ui.$('#feature-log-download'), () => featureLog.download());
 	ui.on('click', ui.$('#feature-log-clear'), () => {
-		if (confirm('Delete the feature log? Download it first if you need it.')) {
+		if (confirmDeleteLog('Clearing')) {
 			featureLog.clear();
-			showLogCount();
+			showFeatureLogControls(ui);
 		}
 	});
 
-	const dialog = ui.$('#settings-dialog');
-	ui.on('click', ui.$('#settings-button'), () => {
-		showLogCount();
-		dialog.showModal();
+	const reportDialog = ui.$('#feature-log-report-dialog');
+	ui.on('click', ui.$('#feature-log-report-button'), () => {
+		const entries = featureLog.entries();
+		const report = computeFeatureReport(entries, Date.now()); // Logging is on, so the report runs until now
+		renderFeatureReport(ui, '#feature-log-report', report, entries.length);
+		reportDialog.showModal();
 	});
-	ui.on('click', ui.$('#settings-close'), () => dialog.close());
-	ui.on('click', dialog, (e) => { if (e.target === dialog) { dialog.close(); } });
-}
+	bindDialogClose(ui, reportDialog, '#feature-log-report-close');
+};

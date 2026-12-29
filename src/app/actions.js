@@ -7,7 +7,7 @@ import { ft_colors } from '../utilities/colors.js';
 import { arrayIntersection, getScratch, isPureContainer, nodeHasLabel } from '../utilities/utils.js';
 import { deriveColorLegendModel, deriveRelationshipLabels } from './pure.js';
 import { clone, identity, lens, not, over, pipe, tap } from '../composing.js';
-import { ExpansionLayout } from './expansionLayout.js';
+import { PushExpansionLayout } from './pushExpansionLayout.ts';
 import { edgeCategories } from '../graphPreProcessing/graphPreprocessor.js';
 import { createCyAdapter } from './cyAdapter.js';
 import { featureLogger } from '../feature-logging/featureLogger.ts';
@@ -27,7 +27,7 @@ const isEmpty = (arr) => arr.length === 0;
 
 export function createActions({ state, ui }) {
 	const mutateState = (transform) => Object.assign(state, transform(state));
-    const expansionLayouter = new ExpansionLayout();
+    const expansionLayouter = new PushExpansionLayout();
 
 	function colorNodes(event, pCy = state.cy) {
 		const ctx = { selectedColorMode: event.target.value, pCy, state };

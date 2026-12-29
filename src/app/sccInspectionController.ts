@@ -58,7 +58,7 @@ export class SCCInspectionController {
         
         this.listRefactorings(ctx)
         this.unmarkRemovedPreviewEdges(ctx)
-        ctx.state.hiddenNodes.toggleNodesOff()
+        ctx.actions.toggleNodes("#tab-baseline", false) // Also restores the layout when the previous cycle was expanded
         ctx.actions.fillInspectionControls(ctx.state.cy, "#tab-baseline")
         ctx.actions.setEdgeVisibilityPreset("#tab-baseline", ctx.state.cy, "class")
         const cycleAnalyser = new CycleAnalyser()

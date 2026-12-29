@@ -427,7 +427,8 @@ export function createActions({ state, ui }) {
 		});
 	}
 
-	function initializePostRender(statecy, elementId) {
+	/** @param layoutGraph positions the nodes, by default with the selected layout algorithm */
+	function initializePostRender(statecy, elementId, layoutGraph = relayoutUnlessTooLarge) {
 		ui.renderColoringModes(state.coloringModes || []);
         fillInspectionControls(statecy, elementId)
 		applyInitialColor(statecy);
@@ -437,9 +438,18 @@ export function createActions({ state, ui }) {
 		bindCyInteractions(statecy);
         toggleNodes(elementId, false)
 		// state.zoom.value = statecy.zoom();
-		if (statecy.edges().length < 5000) {
-			relayout(statecy, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value);
+		layoutGraph();
+	}
+
+	function relayoutUnlessTooLarge() {
+		if (state.cy.edges().length < 5000) {
+			relayout(state.cy, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value);
 		}
+	}
+
+	/** The position of each class, not counting the space made for methods and fields that are shown. */
+	function getCollapsedPositions() {
+		return expansionLayouter.collapsedPositions(state.cy);
 	}
 
 	function setClassVisibilityTap(gesture) {
@@ -586,6 +596,7 @@ export function createActions({ state, ui }) {
 		showBug,
 		bindWindowShortcuts,
 		initializePostRender,
+		getCollapsedPositions,
 		setClassVisibilityTap,
 		saveAsSvg,
 		getSvgUrl,

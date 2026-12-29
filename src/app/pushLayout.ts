@@ -9,7 +9,8 @@ export interface LayoutNode {
 }
 
 type Axis = 'x' | 'y';
-interface Box { before: Rect; after: Rect }
+/** 'isChanged' is true for an added node and for a node that has grown itself, not for a package of which only the content changed. */
+interface Box { before: Rect; after: Rect; isChanged: boolean }
 /** 'low' stays left of (x) or above (y) 'high', with at least 'gap' in between. Both are indices of boxes. */
 interface Constraint { low: number; high: number; gap: number }
 
@@ -52,7 +53,8 @@ export class PushLayout {
             const after = childrenOf.has(child.id)
                 ? this.arrangePackage(child, childrenOf, displacements)
                 : child.areaAfter;
-            return { before: child.areaBefore ?? after, after };
+            const isChanged = child.areaBefore === null || (!childrenOf.has(child.id) && this.hasOtherSize(child.areaBefore, after));
+            return { before: child.areaBefore ?? after, after, isChanged };
         });
 
         const moves = this.separate(boxes);
@@ -112,7 +114,8 @@ export class PushLayout {
 
     private createConstraint(boxes: Box[], i: number, j: number, axis: Axis): Constraint {
         const originalGap = this.originalGap(boxes[i], boxes[j], axis);
-        const gap = originalGap > 0 ? Math.min(originalGap, this.margin) : this.margin;
+        const keepsOverlap = originalGap <= 0 && !boxes[i].isChanged && !boxes[j].isChanged; // For example because the user dragged a node onto another
+        const gap = originalGap > 0 || keepsOverlap ? Math.min(originalGap, this.margin) : this.margin;
         return this.isBefore(boxes[i], boxes[j], axis) ? { low: i, high: j, gap } : { low: j, high: i, gap };
     }
 
@@ -161,6 +164,12 @@ export class PushLayout {
         const rank: number[] = [];
         order.forEach((boxIndex, position) => rank[boxIndex] = position);
         return rank;
+    }
+
+    private hasOtherSize(a: Rect, b: Rect): boolean {
+        const widthDifference = (a.x2 - a.x1) - (b.x2 - b.x1);
+        const heightDifference = (a.y2 - a.y1) - (b.y2 - b.y1);
+        return Math.abs(widthDifference) > 0.01 || Math.abs(heightDifference) > 0.01;
     }
 
     private moveRect(rect: Rect, move: Displacement): Rect {

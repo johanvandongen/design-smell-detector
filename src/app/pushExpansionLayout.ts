@@ -1,11 +1,14 @@
 import cytoscape from 'cytoscape';
 import { NodeToggler } from './nodeToggler';
-import { Displacement, LayoutNode, PushLayout, Rect } from './pushLayout';
+import { areaOf, areaPerNode } from './nodeArea';
+import { Displacement, LayoutNode, PushLayout } from './pushLayout';
 
 /** Shows or hides the methods and fields of classes, and updates the layout for the change in size. */
 export interface ExpansionLayoutStrategy {
     layoutExpandClasses(state: any, nodeToggler: NodeToggler): void;
     reset(state: any, nodeToggler: NodeToggler): void;
+    /** The position of each class when the methods and fields are hidden (i.e. the when the classes are collapsed). */
+    collapsedPositions(cy: cytoscape.Core): Map<string, cytoscape.Position>;
 }
 
 /** Expands classes around their centre, and uses PushLayout to push the surrounding classes and packages aside. */
@@ -18,11 +21,11 @@ export class PushExpansionLayout implements ExpansionLayoutStrategy {
         const cy: cytoscape.Core = state.cy;
         const nodes = cy.nodes('.Scope, .Type');
         this.originalLayout = {
-            positions: new Map(cy.nodes('.Type').map((node) => [node.id(), { ...node.position() }])),
+            positions: this.currentPositions(cy),
             zoom: cy.zoom(),
             pan: { ...cy.pan() },
         };
-        const areasBefore = new Map(nodes.map((node) => [node.id(), this.areaOf(node)]));
+        const areasBefore = areaPerNode(cy);
 
         const scc = state.stronglyConnectedComponents[state.inspect.index] ?? [];
         const expandedClasses = nodeToggler.restore(scc);
@@ -32,7 +35,7 @@ export class PushExpansionLayout implements ExpansionLayoutStrategy {
             id: node.id(),
             parentId: node.parent().first().id() ?? null,
             areaBefore: areasBefore.get(node.id())!,
-            areaAfter: this.areaOf(node),
+            areaAfter: areaOf(node),
         }));
         const displacements = this.pushLayout.resolve(layoutNodes);
         this.moveClasses(cy, displacements, this.averageDisplacement(displacements, expandedClasses));
@@ -49,9 +52,12 @@ export class PushExpansionLayout implements ExpansionLayoutStrategy {
         this.originalLayout = null;
     }
 
-    private areaOf(node: cytoscape.NodeSingular): Rect {
-        const { x1, y1, x2, y2 } = node.boundingBox({ includeEdges: false, includeOverlays: false });
-        return { x1, y1, x2, y2 };
+    collapsedPositions(cy: cytoscape.Core): Map<string, cytoscape.Position> {
+        return this.originalLayout?.positions ?? this.currentPositions(cy);
+    }
+
+    private currentPositions(cy: cytoscape.Core): Map<string, cytoscape.Position> {
+        return new Map(cy.nodes('.Type').map((node) => [node.id(), { ...node.position() }]));
     }
 
     /** Places the methods and fields below each other, centred around the position of the class. */

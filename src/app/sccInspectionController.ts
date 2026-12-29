@@ -14,6 +14,7 @@ import { MoveMethodStrategy } from '../refactoring/moveMethodStrategy'
 import { relayout } from '../uiControls/graphPanel.js';
 //@ts-ignore
 import { RefactorEngine, RefactorSuggestion } from '../refactoring/refactorEngine';
+import { BaselinePreviewLayout } from './baselinePreviewLayout';
 import { RefactoringAnalyser } from './RefactoringAnalyser'
 import { RefactorRanker } from './RefactorRanker'
 import cytoscape from 'cytoscape';
@@ -279,10 +280,10 @@ export class SCCInspectionController {
         }
         
         const actionsPreview = createActions({state:statePreview, ui: ctx.ui})
-        actionsPreview.initializePostRender(cynew, "#tab-preview");
+        const previewLayout = new BaselinePreviewLayout(cynew, ctx.actions.getCollapsedPositions(), changeSet.addedEdges)
+        actionsPreview.initializePostRender(cynew, "#tab-preview", () => previewLayout.apply());
+        cynew.animate({fit: {eles: inspect.fitElements, padding: 100}});
         actionsPreview.setEdgeVisibilityPreset("#tab-preview", statePreview.cy, "class")
-
-        cynew.once('layoutstop', () => cynew.animate({fit: {eles: inspect.fitElements, padding: 100}}));
     }
 
     getChangeSetForRefactoring = (graph: cytoscape.Core, refactoring: RefactorSuggestion) => {

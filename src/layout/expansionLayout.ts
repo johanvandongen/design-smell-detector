@@ -1,5 +1,5 @@
 import cytoscape from "cytoscape";
-import { NodeToggler, PreviewNodeToggler, SCCNodeToggler } from "./nodeToggler";
+import { NodeToggler, PreviewNodeToggler, SCCNodeToggler } from "../app/nodeToggler";
 
 export class ExpansionLayout {
     private classBaseline: { [key: string]: {x: number, y: number, height: number}} = {};

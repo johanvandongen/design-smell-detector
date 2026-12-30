@@ -15,6 +15,9 @@ export abstract class NodeToggler {
         this.removedEdges = cy.collection();
     }
 
+    /** Shows the methods and fields of the classes to expand, and returns the ids of those classes. */
+    abstract restore(scc: string[]): Set<string>;
+
     toggleNodesOff() {
         if (this.toggleStrategy === "remove") {
             const nodes = this.getAllNodes();

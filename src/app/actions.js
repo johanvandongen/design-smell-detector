@@ -1,13 +1,14 @@
 import { clearInfo, displayInfo } from '../uiControls/infoPanel.js';
 import { displayLegend } from '../uiControls/nodesPanel.js';
 import { fillFeatureDropdown } from '../uiControls/edgesPanel.js';
-import { highlight, relayout } from '../uiControls/graphPanel.js';
+import { highlight } from '../uiControls/graphPanel.js';
+import { relayout } from '../layout/relayout.js';
 import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood, cacheNodeStyles, unbundleEdges, getLiftLevel, resetLiftLevel, getSkippedLiftLevel, setSkippedLiftLevel } from '../graphProcessing/visualTransformations.js';
 import { ft_colors } from '../utilities/colors.js';
 import { arrayIntersection, getScratch, isPureContainer, nodeHasLabel } from '../utilities/utils.js';
 import { deriveColorLegendModel, deriveRelationshipLabels } from './pure.js';
 import { clone, identity, lens, not, over, pipe, tap } from '../composing.js';
-import { ExpansionLayout } from './expansionLayout.js';
+import { PushExpansionLayout } from '../layout/pushExpansionLayout.ts';
 import { edgeCategories } from '../graphPreProcessing/graphPreprocessor.js';
 import { createCyAdapter } from './cyAdapter.js';
 import { featureLogger } from '../feature-logging/featureLogger.ts';
@@ -27,7 +28,7 @@ const isEmpty = (arr) => arr.length === 0;
 
 export function createActions({ state, ui }) {
 	const mutateState = (transform) => Object.assign(state, transform(state));
-    const expansionLayouter = new ExpansionLayout();
+    const expansionLayouter = new PushExpansionLayout();
 
 	function colorNodes(event, pCy = state.cy) {
 		const ctx = { selectedColorMode: event.target.value, pCy, state };
@@ -335,7 +336,7 @@ export function createActions({ state, ui }) {
 
 	function bindGraphPanelControls(pCy = state.cy) {
 		ui.on('click', ui.$('#btn-reset'), () => highlight(pCy, ''));
-		ui.on('click', ui.$('#btn-relayout'), () => relayout(pCy, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value));
+		ui.on('click', ui.$('#btn-relayout'), () => relayout(state, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value));
 		ui.on('click', ui.$('#btn-highlight'), () => highlight(pCy, ui.$('#highlight').value));
 		const coloringInputs = ui.$all('input[name="coloring"]');
 		if (coloringInputs.length > 0) {
@@ -427,7 +428,8 @@ export function createActions({ state, ui }) {
 		});
 	}
 
-	function initializePostRender(statecy, elementId) {
+	/** @param layoutGraph positions the nodes, by default with the selected layout algorithm */
+	function initializePostRender(statecy, elementId, layoutGraph = relayoutUnlessTooLarge) {
 		ui.renderColoringModes(state.coloringModes || []);
         fillInspectionControls(statecy, elementId)
 		applyInitialColor(statecy);
@@ -437,9 +439,18 @@ export function createActions({ state, ui }) {
 		bindCyInteractions(statecy);
         toggleNodes(elementId, false)
 		// state.zoom.value = statecy.zoom();
-		if (statecy.edges().length < 5000) {
-			relayout(statecy, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value);
+		layoutGraph();
+	}
+
+	function relayoutUnlessTooLarge() {
+		if (state.cy.edges().length < 5000) {
+			relayout(state, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value);
 		}
+	}
+
+	/** The position of each class, not counting the space made for methods and fields that are shown. */
+	function getCollapsedPositions() {
+		return expansionLayouter.collapsedPositions(state.cy);
 	}
 
 	function setClassVisibilityTap(gesture) {
@@ -586,6 +597,7 @@ export function createActions({ state, ui }) {
 		showBug,
 		bindWindowShortcuts,
 		initializePostRender,
+		getCollapsedPositions,
 		setClassVisibilityTap,
 		saveAsSvg,
 		getSvgUrl,

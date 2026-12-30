@@ -146,6 +146,20 @@ node[properties.kind = "method"] {
   text-border-color: grey;
 }
 
+node[properties.kind = "static method"] {
+  shape: round-rectangle;
+  font-size: 16;
+  padding: 4px;
+  height: label;
+  width: label;
+  label: data(label);
+  background-color: whitesmoke;
+  border-width: 1px;
+  text-halign: center;
+  text-valign: center;
+  text-border-color: grey;
+}
+
 node[properties.kind = "ctor"] {
   shape: round-rectangle;
 }

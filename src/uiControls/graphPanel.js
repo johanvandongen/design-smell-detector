@@ -1,24 +1,6 @@
 import { PARENT_REL } from '../app/constants.js';
 import { showNeighborhood } from '../graphProcessing/visualTransformations.js';
 
-/* Sidebar Utility Functions */
-export const relayout = function (pCy, layout) {
-	pCy.$().layout({
-		name: layout,
-		animate: true,
-		nodeDimensionsIncludeLabels: true,
-		klay: {
-			direction: "DOWN",
-			edgeRouting: "ORTHOGONAL",
-			routeSelfLoopInside: true,
-			thoroughness: 4,
-			spacing: 32,
-		},
-	}).run();
-	// Re set the expandCollapse options
-	// cy.expandCollapse(generateExpColOptions(layout));
-};
-
 // Highlight nodes based on query
 export const highlight = function (pCy, text) {
 	if (text) {

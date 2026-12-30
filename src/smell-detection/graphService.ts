@@ -2,6 +2,9 @@ import cytoscape from "cytoscape";
 // @ts-ignore
 import { nodeHasLabel } from '../utilities/utils.js';
 
+/** The class-level edges that count for SCC detection */
+export const CLASS_LEVEL_DEPENDENCIES = ['calls', 'holds', 'accepts', 'produces', 'constructs'];
+
 export class GraphService {
     public static getStronglyConnectedComponents(codebase: cytoscape.Core) {
         const [edges, mapToNum, mapToCy, k] = CytoscapeToNumericAdapter.getEdges(codebase)
@@ -175,9 +178,8 @@ class CytoscapeToNumericAdapter {
             };
         })
 
-        const problematic_interactions = ['calls', 'holds', 'accepts', 'produces', "constructs"];
         const edges = cytoscape.edges()
-            .filter((e) => problematic_interactions.includes(e.data("label")) && cyToNumMapping.hasOwnProperty(e.source().id()) && cyToNumMapping.hasOwnProperty(e.target().id())).edges()
+            .filter((e) => CLASS_LEVEL_DEPENDENCIES.includes(e.data("label")) && cyToNumMapping.hasOwnProperty(e.source().id()) && cyToNumMapping.hasOwnProperty(e.target().id())).edges()
             .map(edge => [cyToNumMapping[edge.source().id()], cyToNumMapping[edge.target().id()]] as [number, number]);
 
         

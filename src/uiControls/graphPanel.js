@@ -1,9 +1,18 @@
 import { PARENT_REL } from '../app/constants.js';
+import { SCCLayoutEdges } from '../app/sccLayoutEdges.ts';
 import { showNeighborhood } from '../graphProcessing/visualTransformations.js';
 
 /* Sidebar Utility Functions */
-export const relayout = function (pCy, layout) {
-	pCy.$().layout({
+export const relayout = function (state, layout) {
+	const pCy = state.cy;
+
+	let edges = pCy.edges();
+    if (layout === 'klay-SCC') {
+        edges = new SCCLayoutEdges(state).select();
+        layout = 'klay';
+    }
+
+	pCy.nodes().union(edges).layout({
 		name: layout,
 		animate: true,
 		nodeDimensionsIncludeLabels: true,

@@ -347,7 +347,7 @@ export class SCCInspectionController {
         this.listRefactorings(ctx)
         ctx.ui.removeScopes("#tab-baseline")
         ctx.ui.removeScopes("#tab-preview")
-        relayout(ctx.state.cy, ctx.ui.$('#selectlayout').options[ctx.ui.$('#selectlayout').selectedIndex].value);
+        relayout(ctx.state, ctx.ui.$('#selectlayout').options[ctx.ui.$('#selectlayout').selectedIndex].value);
         ctx.state.cy.once('layoutstop', () => ctx.state.cy.animate({fit: {eles: changeSet.focus, padding: 100}}));
     }
 

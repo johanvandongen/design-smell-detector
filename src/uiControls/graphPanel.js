@@ -1,32 +1,5 @@
 import { PARENT_REL } from '../app/constants.js';
-import { SCCLayoutEdges } from '../app/sccLayoutEdges.ts';
 import { showNeighborhood } from '../graphProcessing/visualTransformations.js';
-
-/* Sidebar Utility Functions */
-export const relayout = function (state, layout) {
-	const pCy = state.cy;
-
-	let edges = pCy.edges();
-    if (layout === 'klay-SCC') {
-        edges = new SCCLayoutEdges(state).select();
-        layout = 'klay';
-    }
-
-	pCy.nodes().union(edges).layout({
-		name: layout,
-		animate: true,
-		nodeDimensionsIncludeLabels: true,
-		klay: {
-			direction: "DOWN",
-			edgeRouting: "ORTHOGONAL",
-			routeSelfLoopInside: true,
-			thoroughness: 4,
-			spacing: 32,
-		},
-	}).run();
-	// Re set the expandCollapse options
-	// cy.expandCollapse(generateExpColOptions(layout));
-};
 
 // Highlight nodes based on query
 export const highlight = function (pCy, text) {

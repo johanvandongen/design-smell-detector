@@ -1,5 +1,5 @@
 import cytoscape from 'cytoscape';
-import { NodeToggler } from './nodeToggler';
+import { NodeToggler } from '../app/nodeToggler';
 import { areaOf, areaPerNode } from './nodeArea';
 import { Displacement, LayoutNode, PushLayout } from './pushLayout';
 

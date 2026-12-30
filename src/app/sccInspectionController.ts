@@ -11,10 +11,10 @@ import { ExtractInterfaceStrategy } from '../refactoring/extractInterfaceStrateg
 import { DependencyInjectionStrategy } from '../refactoring/dependencyInjectionStrategy'
 import { MoveMethodStrategy } from '../refactoring/moveMethodStrategy'
 //@ts-ignore
-import { relayout } from '../uiControls/graphPanel.js';
+import { relayout } from '../layout/relayout.js';
 //@ts-ignore
 import { RefactorEngine, RefactorSuggestion } from '../refactoring/refactorEngine';
-import { BaselinePreviewLayout } from './baselinePreviewLayout';
+import { BaselinePreviewLayout } from '../layout/baselinePreviewLayout';
 import { RefactoringAnalyser } from './RefactoringAnalyser'
 import { RefactorRanker } from './RefactorRanker'
 import cytoscape from 'cytoscape';

@@ -1,7 +1,7 @@
 import { clearInfo, displayInfo } from '../uiControls/infoPanel.js';
 import { displayLegend } from '../uiControls/nodesPanel.js';
 import { fillFeatureDropdown } from '../uiControls/edgesPanel.js';
-import { highlight } from '../uiControls/graphPanel.js';
+import { clearHighlight, highlight } from '../uiControls/graphPanel.js';
 import { relayout } from '../layout/relayout.js';
 import { adjustEdgeWidths, liftEdges, lowerEdges, showNeighborhood, cacheNodeStyles, unbundleEdges, getLiftLevel, resetLiftLevel, getSkippedLiftLevel, setSkippedLiftLevel } from '../graphProcessing/visualTransformations.js';
 import { ft_colors } from '../utilities/colors.js';
@@ -57,7 +57,20 @@ export function createActions({ state, ui }) {
 
 	function highlightNodes(text) {
 		if (!state.cy) return;
+		clearHighlightedNodes();
 		highlight(state.cy, text);
+	}
+
+	function clearHighlightedNodes() {
+		if (!state.cy) return;
+		clearHighlight(state.cy);
+		getHiddenElements().forEach((elements) => elements.removeClass('dimmed highlight'));
+	}
+
+	/** Hidden edges, methods and fields are removed from the graph, so a selector on the graph does not find them. */
+	function getHiddenElements() {
+		const hiddenEdges = Object.values(state.hiddenEdges).filter((edges) => edges);
+		return [...hiddenEdges, state.hiddenNodes.getAllNodes(), state.hiddenNodes.getRemovedEdges()];
 	}
 
 	/** Shows the dimmed elements transparently, or hides them. */
@@ -594,6 +607,7 @@ export function createActions({ state, ui }) {
         toggleNodes,
 		setDimmedVisibility,
 		highlightNodes,
+		clearHighlightedNodes,
 		setEdgeVisibility,
         setEdgeVisibilityViaRelation,
 		setLineBends,

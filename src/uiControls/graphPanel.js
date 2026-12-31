@@ -5,7 +5,8 @@ const FIT_PADDING = 100;
 
 const parseNames = (text) => text.split(/[,\s]+/).filter((name) => name !== '');
 
-const clearHighlight = (pCy) => {
+/** Shows all nodes again, without changing the zoom. */
+export const clearHighlight = (pCy) => {
 	pCy.elements().removeClass('dimmed');
 	pCy.elements().removeClass('highlight');
 };

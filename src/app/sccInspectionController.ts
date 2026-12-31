@@ -48,7 +48,11 @@ export class SCCInspectionController {
     };
 
     inspectCD = (ctx: Context, idx: number) => {
+        ctx.actions.clearHighlightedNodes() // Highlighting hides the other nodes, which can include the nodes of this cycle
+        this.previewActions?.clearHighlightedNodes()
+
         if (ctx.state.inspect && ctx.state.inspect.index === idx) {
+            this.zoomToCycle(ctx)
             return
         }
         const scc = ctx.state.stronglyConnectedComponents[idx]
@@ -71,7 +75,11 @@ export class SCCInspectionController {
         
         const description = cycleAnalyser.getInspectDescription(ctx.state.cy, scc)
         ctx.ui.renderCycleDescription(description);
-        ctx.state.cy.animate({fit: {eles: inspect.fitElements, padding: 100}})
+        this.zoomToCycle(ctx)
+    }
+
+    private zoomToCycle = (ctx: Context) => {
+        ctx.state.cy.animate({fit: {eles: ctx.state.inspect.fitElements, padding: 100}})
     }
 
     rankRefactorings = async (ctx: Context, refactorings: RefactorSuggestion[]) => {

@@ -102,11 +102,28 @@ export function bootstrapApp() {
 		stageRunPostRender
 	);
 
+	/** For controls that update both graphs: the actions of the baseline and, if there is one, of the preview. */
+	const getActionsOfAllGraphs = () => {
+		const previewActions = sccController.getPreviewActions();
+		return previewActions ? [actions, previewActions] : [actions];
+	};
+
+	const highlightInAllGraphs = (text) => {
+		getActionsOfAllGraphs().forEach((graphActions) => graphActions.highlightNodes(text));
+	};
+
+	const toggleDimmedInAllGraphs = () => {
+		const visible = !state.flip; // One value for both graphs, so they cannot get out of step
+		getActionsOfAllGraphs().forEach((graphActions) => graphActions.setDimmedVisibility(visible));
+	};
+
 	const bindStaticControls = () => {
 		ui.on('click', ui.$('#btn-upload'), fileUpload);
 		ui.on('click', ui.$('#btn-download'), () => actions.saveAsSvg('class-diagram.svg'));
 		ui.on('click', ui.$('#btn-popup'), () => window.open(actions.getSvgUrl(), '_blank'));
-		ui.on('click', ui.$('#btn-toggleVisibility'), actions.toggleVisibility);
+		ui.on('click', ui.$('#btn-highlight'), () => highlightInAllGraphs(ui.$('#highlight').value));
+		ui.on('click', ui.$('#btn-reset'), () => highlightInAllGraphs(''));
+		ui.on('click', ui.$('#btn-toggleVisibility'), toggleDimmedInAllGraphs);
 		ui.on('click', ui.$('#btn-hideClasses'), () => actions.setClassVisibilityTap('cxttap'));
 		ui.on('click', ui.$('#btn-showClasses'), () => actions.setClassVisibilityTap('tap'));
         ui.on('click', ui.$('#tool-info-button'), () => ui.$('#tool-info-dialog').showModal())

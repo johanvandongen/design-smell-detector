@@ -55,15 +55,21 @@ export function createActions({ state, ui }) {
 		return colorNodes({ target: { value: selectedColorMode ? selectedColorMode.value : fallbackMode } }, pCy);
 	}
 
-	function toggleVisibility() {
+	function highlightNodes(text) {
+		if (!state.cy) return;
+		highlight(state.cy, text);
+	}
+
+	/** Shows the dimmed elements transparently, or hides them. */
+	function setDimmedVisibility(visible) {
 		if (!state.cy) return;
 		state.cy.style()
 			.selector('.dimmed')
 			.style({
-				display: state.flip ? 'none' : 'element',
+				display: visible ? 'element' : 'none',
 			})
 			.update();
-		state.flip = !state.flip;
+		state.flip = visible;
 	}
 
 	function setEdgeVisibilityViaCheckbox(checkbox, pCy=state.cy, trigger='auto') {
@@ -334,10 +340,8 @@ export function createActions({ state, ui }) {
 		)(bugContext);
 	}
 
-	function bindGraphPanelControls(pCy = state.cy) {
-		ui.on('click', ui.$('#btn-reset'), () => highlight(pCy, ''));
+	function bindGraphPanelControls() {
 		ui.on('click', ui.$('#btn-relayout'), () => relayout(state, ui.$('#selectlayout').options[ui.$('#selectlayout').selectedIndex].value));
-		ui.on('click', ui.$('#btn-highlight'), () => highlight(pCy, ui.$('#highlight').value));
 		const coloringInputs = ui.$all('input[name="coloring"]');
 		if (coloringInputs.length > 0) {
 			ui.on('change', coloringInputs, (event) => colorNodes(event));
@@ -435,7 +439,7 @@ export function createActions({ state, ui }) {
 		applyInitialColor(statecy);
 		fillRelationshipToggles(statecy, elementId);
 		fillFeatureDropdown(statecy, showTrace);
-		bindGraphPanelControls(statecy);
+		bindGraphPanelControls();
 		bindCyInteractions(statecy);
         toggleNodes(elementId, false)
 		// state.zoom.value = statecy.zoom();
@@ -588,7 +592,8 @@ export function createActions({ state, ui }) {
 		applyInitialColor,
 		colorNodes,
         toggleNodes,
-		toggleVisibility,
+		setDimmedVisibility,
+		highlightNodes,
 		setEdgeVisibility,
         setEdgeVisibilityViaRelation,
 		setLineBends,

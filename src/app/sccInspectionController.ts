@@ -35,6 +35,11 @@ interface Context {
  * generating refactorings and previewing and accepting them.
  * */
 export class SCCInspectionController {
+    previewActions: any = null;
+
+    getPreviewActions = () => {
+        return this.previewActions;
+    }
 
     detectCyclicDependencies = (ctx: Context) => {
         const SCCs = GraphService.getStronglyConnectedComponents(ctx.state.hcy)
@@ -280,6 +285,7 @@ export class SCCInspectionController {
         }
         
         const actionsPreview = createActions({state:statePreview, ui: ctx.ui})
+        this.previewActions = actionsPreview
         const previewLayout = new BaselinePreviewLayout(cynew, ctx.actions.getCollapsedPositions(), changeSet.addedEdges)
         actionsPreview.initializePostRender(cynew, "#tab-preview", () => previewLayout.apply());
         cynew.animate({fit: {eles: inspect.fitElements, padding: 100}});

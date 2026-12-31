@@ -546,15 +546,20 @@ export function createActions({ state, ui }) {
             featureLogger.logState('methods-fields', false, { view: viewName(elementId), trigger: 'auto' })
             scopes.forEach((scope) => logScope(scope, state.inspect.scopes.has(scope), 'auto'))
             ui.listScopes(elementId, scopes, state.inspect.scopes, {
-                exit: () => {
-                    state.inspect = null, toggleNodes(elementId, false), 
-                    ui.removeScopes(elementId)
-                }, 
                 selectScope: selectScope, 
                 toggleNodes: (value) => toggleNodes(elementId, value, 'user'),
                 zoom: () => statecy.animate({fit: {eles: state.inspect.fitElements, padding: 100}})
             })
         }
+    }
+
+    /** Shows the graph as it was before a cycle was inspected: all classes collapsed, with the default edges in every scope. */
+    function exitInspection(elementId) {
+        state.inspect.scopes.forEach((scope) => logScope(scope, false, 'auto'))
+        state.inspect = null
+        toggleNodes(elementId, false)
+        ui.removeScopes(elementId)
+        setEdgeVisibilityPreset(elementId, state.cy, 'calls')
     }
 
     const selectScope = (target) => {
@@ -622,6 +627,7 @@ export function createActions({ state, ui }) {
 		getSvgUrl,
 		normalizeAfterEdgeMutation,
         fillInspectionControls,
+        exitInspection,
         setEdgeVisibilityPreset,
         restoreAllEdges,
 	};

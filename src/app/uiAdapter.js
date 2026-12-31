@@ -123,24 +123,46 @@ export function createUiAdapter() {
 					]),
 				])));
 			},
-            listCyclicDependencies(cycles, handler) {
+            /** @param handlers inspect(idx) and stopInspecting() */
+            listCyclicDependencies(cycles, handlers) {
                 r('#menu-cycles', [
                         h('h2', {}, ['Cyclic Dependencies']),
                         h('ul', {}, cycles.map((cycle, idx) => 
                             h('li', {class: 'selectable-list-item'}, [
                                 h('h3', {}, `Cycle ${idx + 1}`),
                                 h('p', {}, `${cycle.join(' -> ')}`),
-                                h('button', {}, 'Inspect', {
-                                    click: (event) => {
-                                        const item = event.currentTarget.closest('li');
-                                        item.parentElement.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
-                                        item.classList.add('active')
-                                        handler(idx)
-                                    }
-                                })
+                                h('button', {}, 'Inspect', { click: () => handlers.inspect(idx) }),
+                                h('button', { class: 'stop-inspecting' }, 'Stop inspecting', { click: () => handlers.stopInspecting() }),
                             ])
                         )),
                     ]);
+            },
+            /** Marks the inspected cycle in the list. @param idx null when no cycle is inspected */
+            markInspectedCycle(idx) {
+                $all('#menu-cycles .selectable-list-item').forEach((item, itemIdx) => {
+                    item.classList.toggle('active', itemIdx === idx);
+                    if (itemIdx === idx) {
+                        item.scrollIntoView({ block: 'nearest' });
+                    }
+                });
+            },
+            /** Shows in the info panel, below the name of the selected node, which cycle the node is in. */
+            renderCycleInNodePanel({ cycleIndex, cycleSize, isInspected }, handlers) {
+                this.removeCycleInNodePanel();
+                const button = isInspected
+                    ? h('button', {}, 'Stop inspecting', { click: () => handlers.stopInspecting() })
+                    : h('button', {}, 'Inspect cycle', { click: () => handlers.inspect(cycleIndex) });
+                const section = h('div', { id: 'info-cycle' }, [
+                    h('p', {}, `Part of cycle ${cycleIndex + 1} (${cycleSize} classes)`),
+                    button,
+                ]);
+                $('#infobody h2').after(section);
+            },
+            removeCycleInNodePanel() {
+                $('#info-cycle')?.remove();
+            },
+            isCycleInNodePanelShown() {
+                return $('#info-cycle') !== null;
             },
             listScopes(elementId, scopes, defaultSelected, handlers) {
                 let toggledNodesShown = false;
@@ -184,12 +206,6 @@ export function createUiAdapter() {
                             handlers.zoom()
                         }
                     }),
-                    // h('button', {}, 'Exit CD inspection mode', {
-                    //     click: (event) => {
-                    //         document.querySelectorAll('#menu-cycles .selectable-list-item.active').forEach((el) => el.classList.remove('active'));
-                    //         handlers.exit()
-                    //     }
-                    // }),
                 ])
             },
             removeScopes(elementId) {

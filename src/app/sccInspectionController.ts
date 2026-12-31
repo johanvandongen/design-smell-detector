@@ -36,6 +36,8 @@ interface Context {
  * */
 export class SCCInspectionController {
     previewActions: any = null;
+    private previewGraph: cytoscape.Core | null = null;
+    private infoClassId: string | null = null; // The class shown in the info panel, or the class of the method or field shown there.
 
     getPreviewActions = () => {
         return this.previewActions;
@@ -43,9 +45,68 @@ export class SCCInspectionController {
 
     detectCyclicDependencies = (ctx: Context) => {
         const SCCs = GraphService.getStronglyConnectedComponents(ctx.state.hcy)
-        ctx.ui.listCyclicDependencies(SCCs, (idx: number) => this.inspectCD(ctx, idx));
+        ctx.ui.listCyclicDependencies(SCCs, this.getInspectHandlers(ctx));
         ctx.state.stronglyConnectedComponents = SCCs;
     };
+
+    private getInspectHandlers = (ctx: Context) => ({
+        inspect: (idx: number) => this.inspectCD(ctx, idx),
+        stopInspecting: () => this.stopInspecting(ctx),
+    })
+
+    /** Selecting a node that is in a cycle adds a button to the info panel to inspect that cycle. */
+    bindCycleOfSelectedNode = (ctx: Context) => {
+        ctx.state.cy.on('select', 'node', (event: cytoscape.EventObject) => {
+            const node = event.target
+            const isMember = node.data("labels").includes("Operation") || node.data("labels").includes("Variable")
+            this.infoClassId = isMember ? node.parent().first().id() : node.id()
+            this.showCycleInNodePanel(ctx)
+        })
+    }
+
+    private showCycleInNodePanel = (ctx: Context) => {
+        const SCCs: string[][] = ctx.state.stronglyConnectedComponents
+        const cycleIndex = SCCs.findIndex((scc) => scc.includes(this.infoClassId!))
+        if (cycleIndex === -1) {
+            ctx.ui.removeCycleInNodePanel()
+            return
+        }
+        const isInspected = ctx.state.inspect?.index === cycleIndex
+        ctx.ui.renderCycleInNodePanel({ cycleIndex, cycleSize: SCCs[cycleIndex].length, isInspected }, this.getInspectHandlers(ctx))
+    }
+
+    /** Updates the button (inspect vs stop inspecting) in the info panel after another cycle, or none, is inspected. */
+    private refreshCycleInNodePanel = (ctx: Context) => {
+        if (ctx.ui.isCycleInNodePanelShown()) {
+            this.showCycleInNodePanel(ctx)
+        }
+    }
+
+    stopInspecting = (ctx: Context) => {
+        if (ctx.state.inspect === null) {
+            return
+        }
+        const viewport = ctx.state.inspect.viewportBefore
+        ctx.actions.clearHighlightedNodes()
+        this.unmarkRemovedPreviewEdges(ctx)
+        ctx.actions.exitInspection("#tab-baseline")
+        this.closePreview(ctx)
+        this.listRefactorings(ctx)
+        ctx.ui.r('#cycle-description', [])
+        ctx.ui.markInspectedCycle(null)
+        this.refreshCycleInNodePanel(ctx)
+        ctx.state.cy.stop(true) // Skips the zoom to the cycle if it is still running
+        ctx.state.cy.animate(viewport)
+    }
+
+    private closePreview = (ctx: Context) => {
+        this.previewGraph?.destroy()
+        this.previewGraph = null
+        this.previewActions = null
+        ctx.ui.removeScopes("#tab-preview")
+        ctx.ui.r('#tab-preview .reltab', [])
+        ctx.ui.r('#refactoring-description', [])
+    }
 
     inspectCD = (ctx: Context, idx: number) => {
         ctx.actions.clearHighlightedNodes() // Highlighting hides the other nodes, which can include the nodes of this cycle
@@ -63,9 +124,12 @@ export class SCCInspectionController {
             hiddenEdges: {},
             scopes: new Set(["Inside"]),
             nodes: inspect.nodes,
-            fitElements: inspect.fitElements
+            fitElements: inspect.fitElements,
+            viewportBefore: ctx.state.inspect?.viewportBefore ?? { zoom: ctx.state.cy.zoom(), pan: { ...ctx.state.cy.pan() } }
         }
         
+        ctx.ui.markInspectedCycle(idx)
+        this.refreshCycleInNodePanel(ctx)
         this.listRefactorings(ctx)
         this.unmarkRemovedPreviewEdges(ctx)
         ctx.actions.toggleNodes("#tab-baseline", false) // Also restores the layout when the previous cycle was expanded
@@ -82,10 +146,12 @@ export class SCCInspectionController {
         ctx.state.cy.animate({fit: {eles: ctx.state.inspect.fitElements, padding: 100}})
     }
 
+    /** Returns null if another cycle, or none, is inspected before the ranking is done. */
     rankRefactorings = async (ctx: Context, refactorings: RefactorSuggestion[]) => {
             if (ctx.state.inspect === null) {
                 throw Error("Inspect was empty, please select a cycle")
             }
+            const inspect = ctx.state.inspect
             const rankedRefactorings = []
             for (const refactoring of refactorings) {
                 const scc = ctx.state.stronglyConnectedComponents[ctx.state.inspect.index]
@@ -104,6 +170,9 @@ export class SCCInspectionController {
     
                 // console.log("edges length refac graph all vs scoped", prev.length, news.length, elements.nodes.length)
                 const cynew = await ctx.cyAdapter.createHeadless(elements) //.createVisual(ctx.ui.$('#cy-preview'), elements, ctx.style, numEdges > 5000);
+                if (ctx.state.inspect !== inspect) {
+                    return null
+                }
                 const changeSet = this.getChangeSetForRefactoring(ctx.state.hcy, refactoring)
                 statePreview.cy = cynew;
                 statePreview.hcy = ctx.state.hcy
@@ -143,7 +212,9 @@ export class SCCInspectionController {
         }
 
         this.rankRefactorings(ctx, ctx.state.refactorings).then((result) =>{
-            ctx.ui.listRefactorings(result, handlers, ctx.state.inspect.index);    
+            if (result !== null) {
+                ctx.ui.listRefactorings(result, handlers, ctx.state.inspect.index);
+            }
         })
         ctx.ui.listRefactorings(ctx.state.refactorings, handlers, ctx.state.inspect.index);
 	};
@@ -294,6 +365,7 @@ export class SCCInspectionController {
         
         const actionsPreview = createActions({state:statePreview, ui: ctx.ui})
         this.previewActions = actionsPreview
+        this.previewGraph = cynew
         const previewLayout = new BaselinePreviewLayout(cynew, ctx.actions.getCollapsedPositions(), changeSet.addedEdges)
         actionsPreview.initializePostRender(cynew, "#tab-preview", () => previewLayout.apply());
         cynew.animate({fit: {eles: inspect.fitElements, padding: 100}});
@@ -326,6 +398,7 @@ export class SCCInspectionController {
         this.updateSmellLabels(ctx.state.cy, ctx.state.stronglyConnectedComponents, [])
         this.removeModificationLabels(ctx.state.hcy)
         this.removeModificationLabels(ctx.state.cy)
+        this.showCycleInNodePanel(ctx)
 
         // Try remove method nodes to improve visual look (declutter) but for some reason some nodes cannot be removed without removing connected edges first
         // Solved partially by removing (preventing) duplicate edges in applying changeset. HOWEVER, why does that change correspond with node.classes().includes(node.data("label")? that makes no sense what does the class have to do with duplicate edges

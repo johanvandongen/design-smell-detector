@@ -481,6 +481,23 @@ ul.tabs {
     border-left-color: #388e3c;
 }
 
+.selectable-list-item:not(.active) .stop-inspecting {
+    display: none;
+}
+
+#info-cycle {
+    border: 1px solid #ddd;
+    border-left: 4px solid red;
+    border-radius: 6px;
+    padding: 8px;
+    margin-bottom: 8px;
+    background-color: white;
+}
+
+#info-cycle p {
+    margin: 0 0 6px;
+}
+
 .edge-scopes {
     display: flex;
     flex-direction: column;

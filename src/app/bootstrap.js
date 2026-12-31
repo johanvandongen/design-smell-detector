@@ -89,6 +89,7 @@ export function bootstrapApp() {
 
 	const stageRunPostRender = tap((ctx) => {
 		ctx.actions.initializePostRender(state.cy, '#tab-baseline');
+		sccController.bindCycleOfSelectedNode(ctx); // After initializePostRender, which fills the info panel
 	});
 
 	const initializeGraph = pipeAsync(

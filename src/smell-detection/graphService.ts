@@ -3,7 +3,7 @@ import cytoscape from "cytoscape";
 import { nodeHasLabel } from '../utilities/utils.js';
 
 /** The class-level edges that count for SCC detection */
-export const CLASS_LEVEL_DEPENDENCIES = ['calls', 'holds', 'accepts', 'produces', 'constructs'];
+export const CLASS_LEVEL_DEPENDENCIES = ['calls', 'holds', 'accepts', 'produces', 'constructs', 'specializes'];
 
 export class GraphService {
     public static getStronglyConnectedComponents(codebase: cytoscape.Core) {

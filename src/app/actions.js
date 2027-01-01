@@ -594,7 +594,7 @@ export function createActions({ state, ui }) {
         if (preset === "method") {
             ["returns", "parameterizes", "typed", "invokes", "instantiates"].forEach((label) => defaultInspectEdges[label] = true)
         } else if (preset === "class") {
-            ["calls", 'produces', 'accepts', 'holds', 'constructs'].forEach((label) => defaultInspectEdges[label] = true)
+            ["calls", 'produces', 'accepts', 'holds', 'constructs', 'specializes'].forEach((label) => defaultInspectEdges[label] = true)
         } else if (preset === "calls") {
             defaultInspectEdges["calls"] = true
         }

@@ -260,22 +260,6 @@ edge[label = "CD-smell"] {
   line-style: solid;
 }
 
-
-
-edge[label = "specializes"] {
-  source-arrow-color: #804000;
-  line-fill: linear-gradient;
-  line-gradient-stop-colors: #66FFFF #804000;
-  line-gradient-stop-positions: 0% 100%;
-  target-arrow-color: #804000;
-  source-arrow-shape: none;
-  target-arrow-shape: triangle;
-  target-arrow-fill: hollow;
-  curve-style: bezier;
-  taxi-direction: upward;
-  taxi-turn: -32px;
-}
-
 edge[label = "realizes"] {
   target-arrow-color: #000;
   source-arrow-shape: none;
